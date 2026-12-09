@@ -1,0 +1,672 @@
+ 
+ 1          OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 68         
+ 69         /*==========================================================
+ 70          Program : QC_ADAE.sas
+ 71          Study   : HTN101-301
+ 72          Purpose : Quality Control of ADAE
+ 73         ==========================================================*/
+ 74         
+ 75         /* 1. Dataset information */
+ 76         proc contents data=adam.adae varnum;
+ 77         run;
+ 
+ NOTE: PROCEDURE CONTENTS used (Total process time):
+       real time           0.05 seconds
+       user cpu time       0.05 seconds
+       system cpu time     0.00 seconds
+       memory              1907.15k
+       OS Memory           28332.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        296  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     227
+       Page Swaps                        0
+       Voluntary Context Switches        16
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           32
+       
+ 
+ 78         
+ 79         /* 2. Observation count */
+ 80         proc sql;
+ 81             title "ADAE Observation Count";
+ 82         
+ 83             select count(*) as Total_Records,
+ 84                    count(distinct USUBJID) as Unique_Subjects
+ 85             from adam.adae;
+ 86         quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              5690.17k
+       OS Memory           33196.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        297  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     106
+       Page Swaps                        0
+       Voluntary Context Switches        17
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           8
+       
+ 
+ 87         
+ 88         /* 3. Duplicate key check */
+ 89         proc sort data=adam.adae
+ 90                   out=qc_sorted
+ 91                   dupout=qc_duplicates
+ 92                   nodupkey;
+ 93             by STUDYID USUBJID AESEQ;
+ 94         run;
+ 
+ NOTE: There were 122 observations read from the data set ADAM.ADAE.
+ NOTE: 0 observations with duplicate key values were deleted.
+ NOTE: The data set WORK.QC_SORTED has 122 observations and 30 variables.
+ NOTE: The data set WORK.QC_DUPLICATES has 0 observations and 30 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.01 seconds
+       memory              1568.62k
+       OS Memory           29108.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        298  Switch Count  4
+       Page Faults                       0
+       Page Reclaims                     194
+       Page Swaps                        0
+       Voluntary Context Switches        41
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           536
+       
+ 
+ 95         
+ 96         title "Duplicate ADAE Records";
+ 97         
+ 98         proc print data=qc_duplicates;
+ 99         run;
+ 
+ NOTE: No observations in data set WORK.QC_DUPLICATES.
+ NOTE: PROCEDURE PRINT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              747.81k
+       OS Memory           28584.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        299  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     58
+       Page Swaps                        0
+       Voluntary Context Switches        0
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           0
+       
+ 
+ 100        
+ 101        /* 4. Missing key variables */
+ 102        proc sql;
+ 103            title "Missing Key Variables";
+ 104            select
+ 105                sum(missing(STUDYID)) as Missing_STUDYID,
+ 106                sum(missing(USUBJID)) as Missing_USUBJID,
+ 107                sum(missing(AESEQ)) as Missing_AESEQ,
+ 108                sum(missing(AETERM)) as Missing_AETERM
+ 109            from adam.adae;
+ 110        quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.02 seconds
+       system cpu time     0.00 seconds
+       memory              5724.34k
+       OS Memory           33708.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        300  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     59
+       Page Swaps                        0
+       Voluntary Context Switches        20
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           0
+       
+ 
+ 111        
+ 112        
+ 113        /* 5. Treatment date validation */
+ 114        data qc_treatment_dates;
+ 115            set adam.adae;
+ 116            if not missing(TRTSDT) and not missing(TRTEDT)
+ 117               and TRTSDT > TRTEDT;
+ 118            keep USUBJID TRTSDT TRTEDT;
+ 119        run;
+ 
+ NOTE: There were 122 observations read from the data set ADAM.ADAE.
+ NOTE: The data set WORK.QC_TREATMENT_DATES has 0 observations and 3 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              977.93k
+       OS Memory           28844.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        301  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     146
+       Page Swaps                        0
+       Voluntary Context Switches        24
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 120        
+ 121        title "Invalid Treatment Dates";
+ 122        
+ 123        proc print data=qc_treatment_dates;
+ 124        run;
+ 
+ NOTE: No observations in data set WORK.QC_TREATMENT_DATES.
+ NOTE: PROCEDURE PRINT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              636.37k
+       OS Memory           28584.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        302  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     54
+       Page Swaps                        0
+       Voluntary Context Switches        0
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           0
+       
+ 
+ 125        
+ 126        /* 6. AE analysis date validation */
+ 127        data qc_ae_dates;
+ 128            set adam.adae;
+ 129            if not missing(ASTDT) and not missing(AENDT)
+ 130               and ASTDT > AENDT;
+ 131            keep USUBJID AESEQ ASTDT AENDT;
+ 132        run;
+ 
+ NOTE: There were 122 observations read from the data set ADAM.ADAE.
+ NOTE: The data set WORK.QC_AE_DATES has 0 observations and 4 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              1034.12k
+       OS Memory           28844.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        303  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     113
+       Page Swaps                        0
+       Voluntary Context Switches        22
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 133        
+ 134        title "Invalid AE Dates";
+ 135        
+ 136        proc print data=qc_ae_dates;
+ 137        run;
+ 
+ NOTE: No observations in data set WORK.QC_AE_DATES.
+ NOTE: PROCEDURE PRINT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              648.31k
+       OS Memory           28584.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        304  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     50
+       Page Swaps                        0
+       Voluntary Context Switches        0
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           0
+       
+ 
+ 138        
+ 139        /* 7. Relative day QC */
+ 140        data qc_relative_days;
+ 141            set adam.adae;
+ 142            if not missing(ASTDT) and not missing(TRTSDT) then do;
+ 143                if ASTDT >= TRTSDT then
+ 144                    EXPECT_ASTDY = ASTDT - TRTSDT + 1;
+ 145                else
+ 146                    EXPECT_ASTDY = ASTDT - TRTSDT;
+ 147                if ASTDY ne EXPECT_ASTDY then
+ 148                    ASTDY_ERROR = "Y";
+ 149            end;
+ 150        
+ 151            if not missing(AENDT) and not missing(TRTSDT) then do;
+ 152                if AENDT >= TRTSDT then
+ 153                    EXPECT_AENDY = AENDT - TRTSDT + 1;
+ 154                else
+ 155                    EXPECT_AENDY = AENDT - TRTSDT;
+ 156                if AENDY ne EXPECT_AENDY then
+ 157                    AENDY_ERROR = "Y";
+ 158            end;
+ 159        
+ 160            if ASTDY_ERROR = "Y" or AENDY_ERROR = "Y";
+ 161        
+ 162            keep USUBJID AESEQ ASTDT AENDT TRTSDT
+ 163                 ASTDY AENDY EXPECT_ASTDY EXPECT_AENDY;
+ 164        run;
+ 
+ NOTE: There were 122 observations read from the data set ADAM.ADAE.
+ NOTE: The data set WORK.QC_RELATIVE_DAYS has 0 observations and 9 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.01 seconds
+       memory              1157.03k
+       OS Memory           28844.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        305  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     114
+       Page Swaps                        0
+       Voluntary Context Switches        18
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 165        
+ 166        title "Relative Day Derivation Errors";
+ 167        
+ 168        proc print data=qc_relative_days;
+ 169        run;
+ 
+ NOTE: No observations in data set WORK.QC_RELATIVE_DAYS.
+ NOTE: PROCEDURE PRINT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              665.46k
+       OS Memory           28584.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        306  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     51
+       Page Swaps                        0
+       Voluntary Context Switches        0
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           0
+       
+ 
+ 170        
+ 171        /* 8. Frequency checks */
+ 172        title "AE Severity";
+ 173        
+ 174        proc freq data=adam.adae;
+ 175            tables AESEV / missing;
+ 176        run;
+ 
+ NOTE: There were 122 observations read from the data set ADAM.ADAE.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              996.31k
+       OS Memory           28844.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        307  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     122
+       Page Swaps                        0
+       Voluntary Context Switches        22
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 177        
+ 178        title "AE Seriousness";
+ 179        
+ 180        proc freq data=adam.adae;
+ 181            tables AESER / missing;
+ 182        run;
+ 
+ NOTE: There were 122 observations read from the data set ADAM.ADAE.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.02 seconds
+       system cpu time     0.00 seconds
+       memory              904.67k
+       OS Memory           28844.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        308  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     123
+       Page Swaps                        0
+       Voluntary Context Switches        24
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           280
+       
+ 
+ 183        
+ 184        title "AE Action Taken";
+ 185        
+ 186        proc freq data=adam.adae;
+ 187            tables AEACN / missing;
+ 188        run;
+ 
+ NOTE: There were 122 observations read from the data set ADAM.ADAE.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.02 seconds
+       system cpu time     0.01 seconds
+       memory              849.53k
+       OS Memory           28844.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        309  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     122
+       Page Swaps                        0
+       Voluntary Context Switches        23
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 189        
+ 190        title "AE Outcome";
+ 191        
+ 192        proc freq data=adam.adae;
+ 193            tables AEOUT / missing;
+ 194        run;
+ 
+ NOTE: There were 122 observations read from the data set ADAM.ADAE.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.02 seconds
+       user cpu time       0.02 seconds
+       system cpu time     0.00 seconds
+       memory              849.53k
+       OS Memory           28844.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        310  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     119
+       Page Swaps                        0
+       Voluntary Context Switches        23
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 195        
+ 196        title "Treatment Emergent Flag";
+ 197        
+ 198        proc freq data=adam.adae;
+ 199            tables TRTEMFL / missing;
+ 200        run;
+ 
+ NOTE: There were 122 observations read from the data set ADAM.ADAE.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              904.67k
+       OS Memory           28844.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        311  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     120
+       Page Swaps                        0
+       Voluntary Context Switches        22
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 201        
+ 202        /* 9. Invalid flag values */
+ 203        data qc_invalid_flags;
+ 204            set adam.adae;
+ 205            if AESER not in ("Y","N","") or
+ 206               TRTEMFL not in ("Y","N","");
+ 207        
+ 208            keep USUBJID AESEQ AESER TRTEMFL;
+ 209        run;
+ 
+ NOTE: There were 122 observations read from the data set ADAM.ADAE.
+ NOTE: The data set WORK.QC_INVALID_FLAGS has 0 observations and 4 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              981.03k
+       OS Memory           28844.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        312  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     112
+       Page Swaps                        0
+       Voluntary Context Switches        25
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 210        
+ 211        title "Invalid Flag Values";
+ 212        
+ 213        proc print data=qc_invalid_flags;
+ 214        run;
+ 
+ NOTE: No observations in data set WORK.QC_INVALID_FLAGS.
+ NOTE: PROCEDURE PRINT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              649.46k
+       OS Memory           28584.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        313  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     50
+       Page Swaps                        0
+       Voluntary Context Switches        0
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           0
+       
+ 
+ 215        
+ 216        
+ 217        /* 10. Independent TRTEMFL validation */
+ 218        data qc_trtemfl;
+ 219            set adam.adae;
+ 220            length EXPECT_TRTEMFL $1;
+ 221        
+ 222            if missing(ASTDT) or missing(TRTSDT) then
+ 223                EXPECT_TRTEMFL = "";
+ 224            else if ASTDT >= TRTSDT then
+ 225                EXPECT_TRTEMFL = "Y";
+ 226            else
+ 227                EXPECT_TRTEMFL = "N";
+ 228        
+ 229            if TRTEMFL ne EXPECT_TRTEMFL;
+ 230        
+ 231            keep USUBJID AESEQ ASTDT TRTSDT
+ 232                 TRTEMFL EXPECT_TRTEMFL;
+ 233        run;
+ 
+ NOTE: There were 122 observations read from the data set ADAM.ADAE.
+ NOTE: The data set WORK.QC_TRTEMFL has 6 observations and 6 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              1044.32k
+       OS Memory           28844.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        314  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     112
+       Page Swaps                        0
+       Voluntary Context Switches        22
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 234        
+ 235        title "TRTEMFL Derivation Differences";
+ 236        
+ 237        proc print data=qc_trtemfl;
+ 238        run;
+ 
+ NOTE: There were 6 observations read from the data set WORK.QC_TRTEMFL.
+ NOTE: PROCEDURE PRINT used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              774.56k
+       OS Memory           28840.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        315  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     64
+       Page Swaps                        0
+       Voluntary Context Switches        0
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           16
+       
+ 
+ 239        
+ 240        
+ 241        /* 11. Sort Production and QC datasets */
+ 242        proc sort data=adam.adae out=prod_adae;
+ 243            by STUDYID USUBJID AESEQ;
+ 244        run;
+ 
+ NOTE: There were 122 observations read from the data set ADAM.ADAE.
+ NOTE: The data set WORK.PROD_ADAE has 122 observations and 30 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.01 seconds
+       memory              1367.75k
+       OS Memory           29360.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        316  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     123
+       Page Swaps                        0
+       Voluntary Context Switches        22
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 245        
+ 246        data work.qc_adae;
+ 247            set adam.adae;
+ 248        run;
+ 
+ NOTE: There were 122 observations read from the data set ADAM.ADAE.
+ NOTE: The data set WORK.QC_ADAE has 122 observations and 30 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1011.67k
+       OS Memory           29100.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        317  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     86
+       Page Swaps                        0
+       Voluntary Context Switches        21
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 249        
+ 250        proc sort data=work.qc_adae out=qc_adae_sorted;
+ 251            by STUDYID USUBJID AESEQ;
+ 252        run;
+ 
+ NOTE: There were 122 observations read from the data set WORK.QC_ADAE.
+ NOTE: The data set WORK.QC_ADAE_SORTED has 122 observations and 30 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              1255.81k
+       OS Memory           29360.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        318  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     121
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 253        
+ 254        /* 12. Compare datasets */
+ 255        proc compare
+ 256            base=prod_adae
+ 257            compare=qc_adae_sorted
+ 258            criterion=0
+ 259            method=absolute
+ 260            listall
+ 261            out=qc_differences
+ 262            outbase
+ 263            outcomp
+ 264            outdif
+ 265            outnoequal;
+ 266        
+ 267            id STUDYID USUBJID AESEQ;
+ 268        run;
+ 
+ NOTE: There were 122 observations read from the data set WORK.PROD_ADAE.
+ NOTE: There were 122 observations read from the data set WORK.QC_ADAE_SORTED.
+ NOTE: The data set WORK.QC_DIFFERENCES has 0 observations and 32 variables.
+ NOTE: PROCEDURE COMPARE used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              1673.67k
+       OS Memory           29620.00k
+       Timestamp           12/08/2026 01:55:38 PM
+       Step Count                        319  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     187
+       Page Swaps                        0
+       Voluntary Context Switches        17
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           288
+       
+ 
+ 269        
+ 270        title "ADAE QC Comparison Completed";
+ 271        
+ 272        OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 282        
