@@ -115,7 +115,12 @@ The primary endpoint will additionally be summarized by subgroups of age (<65 vs
 Duration of study drug exposure and average daily dose will be summarized descriptively by treatment group using the EX domain. Dosing interruptions will be summarized by treatment group and reason.
 
 9.2 Adverse Events
-Adverse events will be coded and treatment-emergent adverse events (TEAEs) — defined as events with onset on or after the first dose of study drug — will be summarized by System Organ Class and Preferred Term, treatment group, maximum severity, seriousness, and relationship to study drug, for the Safety Population. Overall, AE incidence, SAEs, and AEs leading to study drug discontinuation will each be summarized separately.
+
+Adverse events will be coded and treatment-emergent adverse events (TEAEs) will be summarized by System Organ Class and Preferred Term, treatment group, maximum severity, seriousness, and relationship to study drug, for the Safety Population.
+
+A TEAE is defined as an adverse event with an onset date on or after the first dose of study drug and on or before 30 days after the last dose of study drug. Adverse events occurring before the first dose of study drug will not be considered treatment-emergent unless otherwise specified in the study protocol.
+
+Overall AE incidence, serious adverse events (SAEs), and AEs leading to study drug discontinuation will each be summarized separately.
 
 9.3 Clinical Laboratory Evaluations
 Potassium and creatinine will be summarized descriptively by visit and treatment group, including change from baseline and shift tables relative to the normal reference range (Low/Normal/High), based on the LB domain.
