@@ -1,0 +1,628 @@
+ 
+ 1          OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 68         
+ 69         /*==========================================================
+ 70           Program : qc_adsl.sas
+ 71           Study   : HTN101-301
+ 72           Purpose : Independent QC for ADaM Subject-Level Analysis Dataset
+ 73           Input   : ADAM.ADSL, SDTM.DM, SDTM.EX, SDTM.DS
+ 74           Output  : Validation Log / Listings
+ 75         ==========================================================*/
+ 76         
+ 77         /*----------------------------------------------------------
+ 78         1.Check number of observations and duplicate subjects
+ 79         ----------------------------------------------------------*/
+ 80         
+ 81         /* Check total observations */
+ 82         proc sql;
+ 83             select count(*) as Total_Observations
+ 84             from adam.adsl;
+ 85         quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              5613.90k
+       OS Memory           37292.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        413  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     62
+       Page Swaps                        0
+       Voluntary Context Switches        9
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           8
+       
+ 
+ 86         
+ 87         /* Check unique subjects */
+ 88         proc sql;
+ 89             select count(distinct USUBJID) as Unique_Subjects
+ 90             from adam.adsl;
+ 91         quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              5725.25k
+       OS Memory           37292.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        414  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     55
+       Page Swaps                        0
+       Voluntary Context Switches        9
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           8
+       
+ 
+ 92         
+ 93         /* Check duplicate USUBJID */
+ 94         proc sort data=adam.adsl
+ 95                   out=adsl_sorted;
+ 96             by USUBJID;
+ 97         run;
+ 
+ NOTE: There were 100 observations read from the data set ADAM.ADSL.
+ NOTE: The data set WORK.ADSL_SORTED has 100 observations and 32 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1351.03k
+       OS Memory           32688.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        415  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     136
+       Page Swaps                        0
+       Voluntary Context Switches        21
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           280
+       
+ 
+ 98         
+ 99         data qc_duplicates;
+ 100            set adsl_sorted;
+ 101            by USUBJID;
+ 102            if not (first.USUBJID and last.USUBJID);
+ 103        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.ADSL_SORTED.
+ NOTE: The data set WORK.QC_DUPLICATES has 0 observations and 32 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1209.57k
+       OS Memory           32428.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        416  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     111
+       Page Swaps                        0
+       Voluntary Context Switches        11
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 104        
+ 105        proc print data=qc_duplicates;
+ 106            title "QC: Duplicate Subjects in ADSL";
+ 107        run;
+ 
+ NOTE: No observations in data set WORK.QC_DUPLICATES.
+ NOTE: PROCEDURE PRINT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              732.95k
+       OS Memory           32168.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        417  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     50
+       Page Swaps                        0
+       Voluntary Context Switches        8
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           0
+       
+ 
+ 108        
+ 109        /*----------------------------------------------------------
+ 110        2. Check missing important variables
+ 111        ----------------------------------------------------------*/
+ 112        proc sql;
+ 113            create table qc_missing as
+ 114            select *
+ 115            from adam.adsl
+ 116            where missing(STUDYID)
+ 117               or missing(USUBJID)
+ 118               or missing(SUBJID)
+ 119               or missing(AGE)
+ 120               or missing(SEX)
+ 121               or missing(ARM)
+ 122               or missing(ARMCD)
+ 123               or missing(ACTARM)
+ 124               or missing(ACTARMCD)
+ 125               or missing(TRT01P)
+ 126               or missing(TRT01A);
+ NOTE: Table WORK.QC_MISSING created, with 0 rows and 32 columns.
+ 
+ 127        quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.01 seconds
+       memory              5839.29k
+       OS Memory           37292.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        418  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     115
+       Page Swaps                        0
+       Voluntary Context Switches        20
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 128        
+ 129        proc print data=qc_missing;
+ 130            title "QC: Missing Important ADSL Variables";
+ 131        run;
+ 
+ NOTE: No observations in data set WORK.QC_MISSING.
+ NOTE: PROCEDURE PRINT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              734.07k
+       OS Memory           32168.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        419  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     50
+       Page Swaps                        0
+       Voluntary Context Switches        9
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           0
+       
+ 
+ 132        
+ 133        /*----------------------------------------------------------
+ 134        3. Check treatment distribution
+ 135        ----------------------------------------------------------*/
+ 136        proc freq data=adam.adsl;
+ 137            tables ARM ARMCD ACTARM ACTARMCD
+ 138                   TRT01P TRT01PN TRT01A TRT01AN
+ 139                   / missing;
+ 140            title "QC: Treatment Distribution";
+ 141        run;
+ 
+ NOTE: There were 100 observations read from the data set ADAM.ADSL.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.04 seconds
+       user cpu time       0.05 seconds
+       system cpu time     0.00 seconds
+       memory              1402.15k
+       OS Memory           32428.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        420  Switch Count  3
+       Page Faults                       0
+       Page Reclaims                     119
+       Page Swaps                        0
+       Voluntary Context Switches        29
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           280
+       
+ 
+ 142        
+ 143        /*----------------------------------------------------------
+ 144        4. Check TRT01PN and TRT01AN derivations
+ 145        ----------------------------------------------------------*/
+ 146        data qc_trt;
+ 147            set adam.adsl;
+ 148        
+ 149            if TRT01P = "HTN-101 50 mg" and TRT01PN ne 1
+ 150                then QC_TRT01PN = "ERROR";
+ 151            else if TRT01P = "Placebo" and TRT01PN ne 2
+ 152                then QC_TRT01PN = "ERROR";
+ 153            else QC_TRT01PN = "PASS";
+ 154        
+ 155            if TRT01A = "HTN-101 50 mg" and TRT01AN ne 1
+ 156                then QC_TRT01AN = "ERROR";
+ 157            else if TRT01A = "Placebo" and TRT01AN ne 2
+ 158                then QC_TRT01AN = "ERROR";
+ 159            else QC_TRT01AN = "PASS";
+ 160        run;
+ 
+ NOTE: There were 100 observations read from the data set ADAM.ADSL.
+ NOTE: The data set WORK.QC_TRT has 100 observations and 34 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1187.60k
+       OS Memory           32428.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        421  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     101
+       Page Swaps                        0
+       Voluntary Context Switches        23
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 161        
+ 162        proc freq data=qc_trt;
+ 163            tables QC_TRT01PN QC_TRT01AN;
+ 164        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.QC_TRT.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              919.57k
+       OS Memory           32428.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        422  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     119
+       Page Swaps                        0
+       Voluntary Context Switches        20
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 165        
+ 166        /*----------------------------------------------------------
+ 167        5. Check treatment dates and duration
+ 168        ----------------------------------------------------------*/
+ 169        data qc_dates;
+ 170            set adam.adsl;
+ 171        
+ 172            /* Check treatment dates */
+ 173            if missing(TRTSDT) or missing(TRTEDT) then
+ 174                QC_DATE = "MISSING";
+ 175            else if TRTSDT > TRTEDT then
+ 176                QC_DATE = "ERROR";
+ 177            else QC_DATE = "PASS";
+ 178        
+ 179            /* Check treatment duration */
+ 180            if not missing(TRTSDT) and not missing(TRTEDT) then do;
+ 181                if TRTDURD ne (TRTEDT - TRTSDT + 1)
+ 182                    then QC_DUR = "ERROR";
+ 183                else QC_DUR = "PASS";
+ 184            end;
+ 185            else QC_DUR = "MISSING";
+ 186        run;
+ 
+ NOTE: There were 100 observations read from the data set ADAM.ADSL.
+ NOTE: The data set WORK.QC_DATES has 100 observations and 34 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              1075.20k
+       OS Memory           32428.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        423  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     101
+       Page Swaps                        0
+       Voluntary Context Switches        21
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 187        
+ 188        proc freq data=qc_dates;
+ 189            tables QC_DATE QC_DUR;
+ 190        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.QC_DATES.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              919.57k
+       OS Memory           32428.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        424  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     119
+       Page Swaps                        0
+       Voluntary Context Switches        18
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 191        
+ 192        /*----------------------------------------------------------
+ 193        6. Check population flags
+ 194        ----------------------------------------------------------*/
+ 195        proc freq data=adam.adsl;
+ 196            tables ITTFL SAFFL COMPLFL / missing;
+ 197            title "QC: Population Flags";
+ 198        run;
+ 
+ NOTE: There were 100 observations read from the data set ADAM.ADSL.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.02 seconds
+       user cpu time       0.02 seconds
+       system cpu time     0.00 seconds
+       memory              1045.07k
+       OS Memory           32428.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        425  Switch Count  3
+       Page Faults                       0
+       Page Reclaims                     119
+       Page Swaps                        0
+       Voluntary Context Switches        32
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           280
+       
+ 
+ 199        
+ 200        data qc_flags;
+ 201            set adam.adsl;
+ 202        
+ 203            if ITTFL not in ("Y", "N", " ") then
+ 204                QC_ITT = "ERROR";
+ 205            else QC_ITT = "PASS";
+ 206        
+ 207            if SAFFL not in ("Y", "N", " ") then
+ 208                QC_SAF = "ERROR";
+ 209            else QC_SAF = "PASS";
+ 210        
+ 211            if COMPLFL not in ("Y", "N", " ") then
+ 212                QC_COMPL = "ERROR";
+ 213            else QC_COMPL = "PASS";
+ 214        run;
+ 
+ NOTE: There were 100 observations read from the data set ADAM.ADSL.
+ NOTE: The data set WORK.QC_FLAGS has 100 observations and 35 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1186.03k
+       OS Memory           32428.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        426  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     101
+       Page Swaps                        0
+       Voluntary Context Switches        24
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 215        
+ 216        proc freq data=qc_flags;
+ 217            tables QC_ITT QC_SAF QC_COMPL;
+ 218        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.QC_FLAGS.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.02 seconds
+       system cpu time     0.01 seconds
+       memory              935.85k
+       OS Memory           32428.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        427  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     119
+       Page Swaps                        0
+       Voluntary Context Switches        19
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 219        
+ 220        /*----------------------------------------------------------
+ 221        7. Check BASESBP and BASEDBP
+ 222        ----------------------------------------------------------*/
+ 223        proc sql;
+ 224            create table qc_baseline as
+ 225            select
+ 226                a.USUBJID,
+ 227                a.BASESBP,
+ 228                a.BASEDBP,
+ 229        
+ 230                max(case
+ 231                    when b.VSTESTCD = "SYSBP"
+ 232                    then b.VSSTRESN
+ 233                end) as QC_BASESBP,
+ 234        
+ 235                max(case
+ 236                    when b.VSTESTCD = "DIABP"
+ 237                    then b.VSSTRESN
+ 238                end) as QC_BASEDBP
+ 239            from adam.adsl as a
+ 240        
+ 241            left join sdtm.vs as b
+ 242                on a.USUBJID = b.USUBJID
+ 243                and b.VSBLFL = "Y"
+ 244        
+ 245            group by a.USUBJID,
+ 246                     a.BASESBP,
+ 247                     a.BASEDBP;
+ NOTE: A CASE expression has no ELSE clause. Cases not accounted for by the WHEN clauses will result in a missing value for the CASE expression.
+ NOTE: A CASE expression has no ELSE clause. Cases not accounted for by the WHEN clauses will result in a missing value for the CASE expression.
+ NOTE: Table WORK.QC_BASELINE created, with 100 rows and 5 columns.
+ 
+ 248        quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              6774.35k
+       OS Memory           37936.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        428  Switch Count  5
+       Page Faults                       0
+       Page Reclaims                     443
+       Page Swaps                        0
+       Voluntary Context Switches        40
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           280
+       
+ 
+ 249        
+ 250        data qc_baseline_final;
+ 251            set qc_baseline;
+ 252        
+ 253            if BASESBP ne QC_BASESBP then
+ 254                QC_SBP = "ERROR";
+ 255            else QC_SBP = "PASS";
+ 256        
+ 257            if BASEDBP ne QC_BASEDBP then
+ 258                QC_DBP = "ERROR";
+ 259            else QC_DBP = "PASS";
+ 260        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.QC_BASELINE.
+ NOTE: The data set WORK.QC_BASELINE_FINAL has 100 observations and 7 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              975.21k
+       OS Memory           32428.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        429  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     112
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 261        
+ 262        proc freq data=qc_baseline_final;
+ 263            tables QC_SBP QC_DBP;
+ 264        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.QC_BASELINE_FINAL.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.02 seconds
+       system cpu time     0.00 seconds
+       memory              855.18k
+       OS Memory           32428.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        430  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     124
+       Page Swaps                        0
+       Voluntary Context Switches        17
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 265        
+ 266        /*----------------------------------------------------------
+ 267        8. Check DOMAIN and date formats
+ 268        ----------------------------------------------------------*/
+ 269        proc freq data=adam.adsl;
+ 270            tables DOMAIN / missing;
+ 271        run;
+ 
+ NOTE: There were 100 observations read from the data set ADAM.ADSL.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              848.40k
+       OS Memory           32428.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        431  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     119
+       Page Swaps                        0
+       Voluntary Context Switches        23
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           280
+       
+ 
+ 272        
+ 273        /* Check variable attributes and formats */
+ 274        
+ 275        proc contents data=adam.adsl varnum;
+ 276            title "QC: ADSL Variable Attributes";
+ 277        run;
+ 
+ NOTE: PROCEDURE CONTENTS used (Total process time):
+       real time           0.04 seconds
+       user cpu time       0.04 seconds
+       system cpu time     0.00 seconds
+       memory              1048.95k
+       OS Memory           32428.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        432  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     91
+       Page Swaps                        0
+       Voluntary Context Switches        20
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           24
+       
+ 
+ 278        
+ 279        /*----------------------------------------------------------
+ 280        9. Check treatment duration using PROC MEANS
+ 281        ----------------------------------------------------------*/
+ 282        proc means data=adam.adsl
+ 283                   n nmiss min max mean;
+ 284            var AGE TRTSDT TRTEDT TRTDURD
+ 285                BASESBP BASEDBP;
+ 286            title "QC: Summary Statistics of ADSL";
+ 287        run;
+ 
+ NOTE: There were 100 observations read from the data set ADAM.ADSL.
+ NOTE: PROCEDURE MEANS used (Total process time):
+       real time           0.03 seconds
+       user cpu time       0.03 seconds
+       system cpu time     0.01 seconds
+       memory              6508.43k
+       OS Memory           37308.00k
+       Timestamp           12/06/2026 03:47:41 PM
+       Step Count                        433  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     1399
+       Page Swaps                        0
+       Voluntary Context Switches        37
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           0
+       
+ 
+ 288        
+ 289        
+ 290        OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 300        
