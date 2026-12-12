@@ -1,0 +1,271 @@
+ 
+ 1          OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ NOTE: ODS statements in the SAS Studio environment may disable some output features.
+ 69         
+ 70         /*=========================================================
+ 71          Study ID : HTN101-301
+ 72          Dataset  : ADAE
+ 73          Purpose  : Adverse Events Analysis Dataset
+ 74          Input    : SDTM.AE, ADAM.ADSL
+ 75          Output   : ADAM.ADAE
+ 76         =========================================================*/
+ 77         
+ 78         /*---------------------------------------------------------
+ 79          1. Prepare ADSL
+ 80         ---------------------------------------------------------*/
+ 81         Proc Sort data=adam.adsl out=adsl_sorted;
+ 82            by USUBJID;
+ 83         run;
+ 
+ NOTE: There were 100 observations read from the data set ADAM.ADSL.
+ NOTE: The data set WORK.ADSL_SORTED has 100 observations and 32 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1209.01k
+       OS Memory           26800.00k
+       Timestamp           12/08/2026 03:48:00 PM
+       Step Count                        83  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     139
+       Page Swaps                        0
+       Voluntary Context Switches        19
+       Involuntary Context Switches      2
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 84         
+ 85         /*---------------------------------------------------------
+ 86          2. Prepare AE
+ 87         ---------------------------------------------------------*/
+ 88         data ae_adam1;
+ 89            set sdtm.ae;
+ 90         
+ 91            /* Convert ISO dates into SAS dates */
+ 92           ASTDT = input(substr(strip(AESTDTC),1,10), yymmdd10.);
+ 93         
+ 94           if not missing(AEENDTC) then
+ 95              AENDT = input(substr(strip(AEENDTC),1,10), yymmdd10.);
+ 96           else AENDT = .;
+ 97         
+ 98         
+ 99           format ASTDT AENDT date9.;
+ 100        
+ 101          keep STUDYID USUBJID AESEQ AETERM AEDECOD AEBODSYS AESEV
+ 102               AESER AEACN AEOUT AEREL AESTDTC AEENDTC ASTDT AENDT;
+ 103        run;
+ 
+ NOTE: There were 122 observations read from the data set SDTM.AE.
+ NOTE: The data set WORK.AE_ADAM1 has 122 observations and 15 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1067.39k
+       OS Memory           26540.00k
+       Timestamp           12/08/2026 03:48:00 PM
+       Step Count                        84  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     106
+       Page Swaps                        0
+       Voluntary Context Switches        21
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 104        
+ 105        /* Sorting AE */
+ 106        proc sort data=ae_adam1;
+ 107            by USUBJID;
+ 108        run;
+ 
+ NOTE: There were 122 observations read from the data set WORK.AE_ADAM1.
+ NOTE: The data set WORK.AE_ADAM1 has 122 observations and 15 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              924.25k
+       OS Memory           26540.00k
+       Timestamp           12/08/2026 03:48:00 PM
+       Step Count                        85  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     94
+       Page Swaps                        0
+       Voluntary Context Switches        12
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 109        
+ 110        /*---------------------------------------------------------
+ 111         3. Merge AE with ADSL
+ 112        ---------------------------------------------------------*/
+ 113        data ae_adam2;
+ 114          merge ae_adam1(in=a)
+ 115                adsl_sorted(keep= USUBJID SUBJID SITEID AGE AGEU SEX
+ 116                                  RACE ETHNIC TRT01P TRT01PN TRT01A
+ 117                                  TRT01AN TRTSDT TRTEDT SAFFL);
+ 118          by USUBJID;
+ 119          if a;
+ 120        run;
+ 
+ NOTE: There were 122 observations read from the data set WORK.AE_ADAM1.
+ NOTE: There were 100 observations read from the data set WORK.ADSL_SORTED.
+ NOTE: The data set WORK.AE_ADAM2 has 122 observations and 29 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1557.78k
+       OS Memory           26800.00k
+       Timestamp           12/08/2026 03:48:00 PM
+       Step Count                        86  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     121
+       Page Swaps                        0
+       Voluntary Context Switches        14
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 121        
+ 122        /*---------------------------------------------------------
+ 123         4. Derive Analysis Study Days
+ 124        ---------------------------------------------------------*/
+ 125        data ae_adam3;
+ 126           set ae_adam2;
+ 127        
+ 128           /* Analysis Start Relative Day */
+ 129          if not missing(ASTDT) and not missing(TRTSDT) then do;
+ 130             if ASTDT >= TRTSDT then ASTDY = ASTDT - TRTSDT + 1;
+ 131             else ASTDY = ASTDT - TRTSDT;
+ 132          end;
+ 133        
+ 134          /* Analysis End Relative Day */
+ 135         if not missing(AENDT) and not missing(TRTSDT) then do;
+ 136            if AENDT >= TRTSDT then AENDY = AENDT - TRTSDT + 1;
+ 137            else AENDY = AENDT - TRTSDT;
+ 138         end;
+ 139        run;
+ 
+ NOTE: There were 122 observations read from the data set WORK.AE_ADAM2.
+ NOTE: The data set WORK.AE_ADAM3 has 122 observations and 31 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1164.12k
+       OS Memory           26540.00k
+       Timestamp           12/08/2026 03:48:00 PM
+       Step Count                        87  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     85
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 140        
+ 141        /*---------------------------------------------------------
+ 142         5. Derive Treatment Emergent Flag
+ 143        ---------------------------------------------------------*/
+ 144        %let POSTTRT_DAYS = 30;
+ 145        
+ 146        data ae_adam4;
+ 147            set ae_adam3;
+ 148            length TRTEMFL $1;
+ 149        
+ 150            if not missing(ASTDT) and not missing(TRTSDT) then do;
+ 151                if ASTDT >= TRTSDT and (missing(TRTEDT) or
+ 152                   ASTDT <= TRTEDT + &POSTTRT_DAYS) then TRTEMFL = "Y";
+ 153                else TRTEMFL = "";
+ 154            end;
+ 155                else TRTEMFL = "";
+ 156        run;
+ 
+ NOTE: There were 122 observations read from the data set WORK.AE_ADAM3.
+ NOTE: The data set WORK.AE_ADAM4 has 122 observations and 32 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.01 seconds
+       memory              1157.78k
+       OS Memory           26540.00k
+       Timestamp           12/08/2026 03:48:00 PM
+       Step Count                        88  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     87
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 157        
+ 158        /*---------------------------------------------------------
+ 159         7. Final ADAE Dataset
+ 160        ---------------------------------------------------------*/
+ 161        data adam.adae (label="ADVERSE EVENTS ANALYSIS DATASET");
+ 162        
+ 163            retain STUDYID USUBJID SUBJID SITEID AGE AGEU SEX RACE
+ 164                   ETHNIC TRT01P TRT01PN TRT01A TRT01AN SAFFL TRTSDT
+ 165                   TRTEDT AESEQ AETERM AEDECOD AEBODSYS AESEV AESER
+ 166                   AEACN AEOUT AEREL ASTDT AENDT ASTDY AENDY TRTEMFL;
+ 167        
+ 168            set ae_adam4;
+ 169        
+ 170            label
+ 171                AESEQ   = "Sequence Number"
+ 172                AETERM  = "Reported Term for the Adverse Event"
+ 173                AEDECOD = "Dictionary-Derived Term"
+ 174                AEBODSYS= "Body System or Organ Class"
+ 175                AESEV   = "Severity/Intensity"
+ 176                AESER   = "Serious Event"
+ 177                AEACN   = "Action Taken with Study Treatment"
+ 178                AEOUT   = "Outcome of Adverse Event"
+ 179                AEREL   = "Causality"
+ 180                ASTDT   = "Analysis Start Date"
+ 181                AENDT   = "Analysis End Date"
+ 182                ASTDY   = "Analysis Start Relative Day"
+ 183                AENDY   = "Analysis End Relative Day"
+ 184                TRTEMFL = "Treatment Emergent Analysis Flag";
+ 185        
+ 186            format ASTDT AENDT date9.;
+ 187        
+ 188            keep STUDYID USUBJID SUBJID SITEID AGE AGEU SEX RACE
+ 189                 ETHNIC TRT01P TRT01PN TRT01A TRT01AN SAFFL TRTSDT
+ 190                 TRTEDT AESEQ AETERM AEDECOD AEBODSYS AESEV AESER
+ 191                 AEACN AEOUT AEREL ASTDT AENDT ASTDY AENDY TRTEMFL;
+ 192        run;
+ 
+ NOTE: There were 122 observations read from the data set WORK.AE_ADAM4.
+ NOTE: The data set ADAM.ADAE has 122 observations and 30 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1159.57k
+       OS Memory           26540.00k
+       Timestamp           12/08/2026 03:48:00 PM
+       Step Count                        89  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     86
+       Page Swaps                        0
+       Voluntary Context Switches        39
+       Involuntary Context Switches      0
+       Block Input Operations            32
+       Block Output Operations           264
+       
+ 
+ 193        
+ 194        OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 204        

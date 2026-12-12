@@ -1,0 +1,606 @@
+ 
+ 1          OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 68         
+ 69         /*=========================================================
+ 70          Study ID : HTN101-301
+ 71          Dataset  : ADSL
+ 72          Purpose  : Subject-Level Analysis Dataset
+ 73          Input    : SDTM.DM, SDTM.DS, SDTM.EX
+ 74          Output   : ADAM.ADSL
+ 75         =========================================================*/
+ 76         
+ 77         /*---------------------------------------------------------
+ 78          1. Prepare DM
+ 79         ---------------------------------------------------------*/
+ 80         
+ 81         proc sort data=sdtm.dm
+ 82                   out=dm_sorted (drop=DOMAIN);
+ 83             by USUBJID;
+ 84         run;
+ 
+ NOTE: There were 100 observations read from the data set SDTM.DM.
+ NOTE: The data set WORK.DM_SORTED has 100 observations and 19 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              1196.54k
+       OS Memory           26032.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        61  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     149
+       Page Swaps                        0
+       Voluntary Context Switches        25
+       Involuntary Context Switches      4
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 85         
+ 86         /* Convert DM dates and derive basic subject variables */
+ 87         
+ 88         data dm_adsl;
+ 89             set dm_sorted;
+ 90             length DOMAIN $4. RFSTDTC $19. RFENDTC $19.;
+ 91         
+ 92              /* Domain */
+ 93              DOMAIN = "ADSL";
+ 94         
+ 95             /* Planned treatment */
+ 96             if upcase(strip(ARMCD)) = "HTN101" then do;
+ 97                 TRT01PN = 1;
+ 98                 TRT01P  = "HTN-101 50 MG";
+ 99             end;
+ 100        
+ 101            else if upcase(strip(ARMCD)) = "PBO" then do;
+ 102                TRT01PN = 2;
+ 103                TRT01P  = "PLACEBO";
+ 104            end;
+ 105        
+ 106            /* Actual treatment */
+ 107            if upcase(strip(ACTARMCD)) = "HTN101" then do;
+ 108                TRT01AN = 1;
+ 109                TRT01A  = "HTN-101 50 MG";
+ 110            end;
+ 111        
+ 112            else if upcase(strip(ACTARMCD)) = "PBO" then do;
+ 113                TRT01AN = 2;
+ 114                TRT01A  = "PLACEBO";
+ 115            end;
+ 116        
+ 117             /* ITTFL */
+ 118            if not missing(USUBJID) then ITTFL = "Y";
+ 119            else ITTFL = "N";
+ 120        
+ 121            /* Convert ISO dates to SAS dates */
+ 122            RFSTDTC = strip(RFSTDTC);
+ 123            RFENDTC = strip(RFENDTC);
+ 124        
+ 125        
+ 126            keep STUDYID USUBJID SUBJID DOMAIN SITEID COUNTRY AGE AGEU
+ 127                 SEX RACE ETHNIC ARM ARMCD ACTARM ACTARMCD TRT01P TRT01PN
+ 128                 TRT01A TRT01AN ITTFL RFSTDTC RFENDTC;
+ 129        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DM_SORTED.
+ NOTE: The data set WORK.DM_ADSL has 100 observations and 22 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1070.31k
+       OS Memory           25772.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        62  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     139
+       Page Swaps                        0
+       Voluntary Context Switches        15
+       Involuntary Context Switches      4
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 130        
+ 131        /*---------------------------------------------------------
+ 132         2. Prepare EX - treatment exposure
+ 133        ---------------------------------------------------------*/
+ 134        data ex_adsl1;
+ 135            set sdtm.ex;
+ 136        
+ 137            EXSTDT = input(substr(strip(EXSTDTC),1,10), yymmdd10.);
+ 138            EXENDT = input(substr(strip(EXENDTC),1,10), yymmdd10.);
+ 139        
+ 140            format EXSTDT EXENDT date9.;
+ 141            KEEP USUBJID EXSTDT EXENDT;
+ 142        run;
+ 
+ NOTE: There were 231 observations read from the data set SDTM.EX.
+ NOTE: The data set WORK.EX_ADSL1 has 231 observations and 3 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              997.03k
+       OS Memory           25772.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        63  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     111
+       Page Swaps                        0
+       Voluntary Context Switches        23
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 143        
+ 144        /* Summarize exposure to one record per subject */
+ 145        proc sql;
+ 146           create table ex_adsl2 as
+ 147           select USUBJID,
+ 148                  min(EXSTDT) as TRTSDT format=date9.,
+ 149                  max(EXENDT) as TRTEDT format=date9.,
+ 150                  calculated TRTEDT - calculated TRTSDT + 1
+ 151                      as TRTDURD
+ 152           from ex_adsl1
+ 153           where not missing(EXSTDT)
+ 154           group by USUBJID;
+ NOTE: Table WORK.EX_ADSL2 created, with 100 rows and 4 columns.
+ 
+ 155        quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              5671.76k
+       OS Memory           30636.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        64  Switch Count  3
+       Page Faults                       0
+       Page Reclaims                     158
+       Page Swaps                        0
+       Voluntary Context Switches        18
+       Involuntary Context Switches      7
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 156        
+ 157        /* Derive Safety Population Flag */
+ 158        proc sql;
+ 159           create table ex_adsl3 as
+ 160           select USUBJID,
+ 161           case when max(EXDOSE > 0) = 1 then "Y"
+ 162           else "N"
+ 163           end as SAFFL length = 1
+ 164           from sdtm.ex
+ 165           group by USUBJID;
+ NOTE: Table WORK.EX_ADSL3 created, with 100 rows and 2 columns.
+ 
+ 166        quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              5669.70k
+       OS Memory           30636.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        65  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     387
+       Page Swaps                        0
+       Voluntary Context Switches        25
+       Involuntary Context Switches      10
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 167        
+ 168        proc sort data=ex_adsl2;
+ 169            by USUBJID;
+ 170        run;
+ 
+ NOTE: Input data set is already sorted, no sorting done.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              537.07k
+       OS Memory           27048.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        66  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     49
+       Page Swaps                        0
+       Voluntary Context Switches        0
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           0
+       
+ 
+ 171        
+ 172        proc sort data=ex_adsl3;
+ 173            by USUBJID;
+ 174        run;
+ 
+ NOTE: Input data set is already sorted, no sorting done.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              391.73k
+       OS Memory           27048.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        67  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     49
+       Page Swaps                        0
+       Voluntary Context Switches        1
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           0
+       
+ 
+ 175        
+ 176        data ex_adsl;
+ 177            merge ex_adsl2 ex_adsl3;
+ 178            by USUBJID;
+ 179        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.EX_ADSL2.
+ NOTE: There were 100 observations read from the data set WORK.EX_ADSL3.
+ NOTE: The data set WORK.EX_ADSL has 100 observations and 5 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1382.50k
+       OS Memory           27568.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        68  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     146
+       Page Swaps                        0
+       Voluntary Context Switches        12
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 180        
+ 181        /*---------------------------------------------------------
+ 182         3. Prepare DS - disposition
+ 183        ---------------------------------------------------------*/
+ 184        
+ 185        data ds_adsl1;
+ 186            set sdtm.ds;
+ 187            length EOSSTT $20 DCSREAS $40; /* Added DCSREAS */
+ 188        
+ 189            /* Use disposition events only */
+ 190            if upcase(strip(DSCAT)) = "DISPOSITION EVENT";
+ 191            DS_DATE = input(substr(strip(DSSTDTC),1,10), yymmdd10.);
+ 192        
+ 193            /* Derive disposition status and reason */
+ 194            if upcase(strip(DSDECOD)) = "COMPLETED" then do;
+ 195              EOSSTT   = "COMPLETED";
+ 196              COMPLFL  = "Y";
+ 197              DCSREAS  = ""; /* No reason if completed */
+ 198            end;
+ 199            else do;
+ 200              /* If not completed, the subject is discontinued/ongoing */
+ 201              EOSSTT   = "DISCONTINUED";
+ 202              COMPLFL  = "N";
+ 203        
+ 204              /* Pull the reason. If DSREASND is missing (e.g., P21 collapsed it),
+ 205                 we pull from DSDECOD or DSTERM as a fallback */
+ 206              if not missing(DSREASND) then DCSREAS = strip(DSREASND);
+ 207              else if upcase(strip(DSDECOD)) ne "COMPLETED" then DCSREAS = strip(DSDECOD);
+ 208              else DCSREAS = strip(DSTERM);
+ 209            end;
+ 210        
+ 211            format DS_DATE date9.;
+ 212            keep USUBJID DS_DATE EOSSTT COMPLFL DCSREAS;
+ 213        run;
+ 
+ NOTE: Numeric values have been converted to character values at the places given by: (Line):(Column).
+       206:53   
+ NOTE: Variable DSREASND is uninitialized.
+ NOTE: There were 100 observations read from the data set SDTM.DS.
+ NOTE: The data set WORK.DS_ADSL1 has 100 observations and 5 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              1012.50k
+       OS Memory           27308.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        69  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     110
+       Page Swaps                        0
+       Voluntary Context Switches        22
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 214        
+ 215        /* Keep final disposition record per subject */
+ 216        
+ 217        data ds_adsl;
+ 218            set ds_adsl1;
+ 219            by USUBJID;
+ 220            if last.USUBJID;
+ 221            EOSDT = DS_DATE;
+ 222        
+ 223            keep USUBJID EOSDT EOSSTT COMPLFL DCSREAS;
+ 224        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DS_ADSL1.
+ NOTE: The data set WORK.DS_ADSL has 100 observations and 5 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1058.90k
+       OS Memory           27308.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        70  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     110
+       Page Swaps                        0
+       Voluntary Context Switches        12
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 225        
+ 226        /*---------------------------------------------------------
+ 227         4. Prepare VS - Vital Sign
+ 228        ---------------------------------------------------------*/
+ 229        proc sql;
+ 230            create table vs_adsl as
+ 231            select USUBJID,
+ 232        
+ 233                   max(case
+ 234                       when VSTESTCD = 'SYSBP' and VSBLFL = 'Y'
+ 235                       then VSSTRESN
+ 236                       end) as BASESBP,
+ 237        
+ 238                   max(case
+ 239                       when VSTESTCD = 'DIABP' and VSBLFL = 'Y'
+ 240                       then VSSTRESN
+ 241                       end) as BASEDBP
+ 242        
+ 243            from sdtm.vs
+ 244            group by USUBJID;
+ NOTE: A CASE expression has no ELSE clause. Cases not accounted for by the WHEN clauses will result in a missing value for the CASE expression.
+ NOTE: A CASE expression has no ELSE clause. Cases not accounted for by the WHEN clauses will result in a missing value for the CASE expression.
+ NOTE: Table WORK.VS_ADSL created, with 100 rows and 3 columns.
+ 
+ 245        quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              6226.56k
+       OS Memory           32556.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        71  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     373
+       Page Swaps                        0
+       Voluntary Context Switches        28
+       Involuntary Context Switches      12
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 246        
+ 247        /*---------------------------------------------------------
+ 248         4. Merge DM + EX + DS
+ 249        ---------------------------------------------------------*/
+ 250        
+ 251        proc sort data=dm_adsl;
+ 252            by USUBJID;
+ 253        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DM_ADSL.
+ NOTE: The data set WORK.DM_ADSL has 100 observations and 22 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              947.29k
+       OS Memory           27308.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        72  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     106
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      10
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 254        
+ 255        proc sort data=ex_adsl;
+ 256            by USUBJID;
+ 257        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.EX_ADSL.
+ NOTE: The data set WORK.EX_ADSL has 100 observations and 5 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              941.67k
+       OS Memory           27308.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        73  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     112
+       Page Swaps                        0
+       Voluntary Context Switches        14
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 258        
+ 259        proc sort data=ds_adsl;
+ 260            by USUBJID;
+ 261        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DS_ADSL.
+ NOTE: The data set WORK.DS_ADSL has 100 observations and 5 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              936.59k
+       OS Memory           27308.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        74  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     111
+       Page Swaps                        0
+       Voluntary Context Switches        14
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 262        
+ 263        proc sort data=vs_adsl;
+ 264            by USUBJID;
+ 265        run;
+ 
+ NOTE: Input data set is already sorted, no sorting done.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              535.90k
+       OS Memory           27048.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        75  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     49
+       Page Swaps                        0
+       Voluntary Context Switches        0
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           0
+       
+ 
+ 266        
+ 267        data adsl;
+ 268            merge dm_adsl (in=a)
+ 269                  ex_adsl
+ 270                  ds_adsl
+ 271                  vs_adsl;
+ 272            by USUBJID;
+ 273        
+ 274            if a;
+ 275        
+ 276            /* Safety Population Flag */
+ 277            if missing(SAFFL) then SAFFL="N";
+ 278        
+ 279        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DM_ADSL.
+ NOTE: There were 100 observations read from the data set WORK.EX_ADSL.
+ NOTE: There were 100 observations read from the data set WORK.DS_ADSL.
+ NOTE: There were 100 observations read from the data set WORK.VS_ADSL.
+ NOTE: The data set WORK.ADSL has 100 observations and 32 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              2281.81k
+       OS Memory           28088.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        76  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     240
+       Page Swaps                        0
+       Voluntary Context Switches        16
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 280        
+ 281        /*---------------------------------------------------------
+ 282         5. Final dataset
+ 283        ---------------------------------------------------------*/
+ 284        data Adam.adsl (label='Subject-Level Analysis Dataset');
+ 285        
+ 286          retain STUDYID USUBJID SUBJID DOMAIN SITEID COUNTRY AGE AGEU SEX
+ 287               RACE ETHNIC ARM ARMCD ACTARM ACTARMCD TRT01P TRT01PN TRT01A
+ 288               TRT01AN TRTSDT TRTEDT TRTDURD RFSTDTC RFENDTC EOSDT EOSSTT
+ 289               ITTFL SAFFL COMPLFL DCSREAS BASESBP BASEDBP ;
+ 290        
+ 291        set adsl;
+ 292        
+ 293            /* Analysis population flags */
+ 294            label
+ 295                TRT01P   = "Planned Treatment for Period 01"
+ 296                TRT01PN  = "Planned Treatment for Period 01 (N)"
+ 297                TRT01A   = "Actual Treatment for Period 01"
+ 298                TRT01AN  = "Actual Treatment for Period 01 (N)"
+ 299                TRTSDT   = "Date of First Exposure to Treatment"
+ 300                TRTEDT   = "Date of Last Exposure to Treatment"
+ 301                TRTDURD  = "Total Treatment Duration (Days)"
+ 302                RFSTDTC  = "Subject Reference Start Date/Time"
+ 303                RFENDTC  = "Subject Reference End Date/Time"
+ 304                EOSDT    = "End of Study Date"
+ 305                EOSSTT   = "End of Study Status"
+ 306                ITTFL    = "Intent-To-Treat Population Flag"
+ 307                SAFFL    = "Safety Population Flag"
+ 308                COMPLFL  = "Completers Population Flag"
+ 309                DCSREAS  = "Reason for Discontinuation from Study"
+ 310                BASESBP  = "Baseline Systolic Blood Pressure"
+ 311                BASEDBP  = "Baseline Diastolic Blood Pressure";
+ 312        
+ 313            format
+ 314                TRTSDT
+ 315                TRTEDT
+ 316                EOSDT date9. ;
+ 317        
+ 318            KEEP
+ 319               STUDYID USUBJID SUBJID DOMAIN SITEID COUNTRY AGE AGEU SEX
+ 320               RACE ETHNIC ARM ARMCD ACTARM ACTARMCD TRT01P TRT01PN TRT01A
+ 321               TRT01AN TRTSDT TRTEDT TRTDURD RFSTDTC RFENDTC EOSDT EOSSTT
+ 322               ITTFL SAFFL COMPLFL DCSREAS BASESBP BASEDBP;
+ 323        
+ 324        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.ADSL.
+ NOTE: The data set ADAM.ADSL has 100 observations and 32 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              1119.76k
+       OS Memory           27308.00k
+       Timestamp           12/08/2026 03:47:42 PM
+       Step Count                        77  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     110
+       Page Swaps                        0
+       Voluntary Context Switches        40
+       Involuntary Context Switches      0
+       Block Input Operations            32
+       Block Output Operations           264
+       
+ 
+ 325        
+ 326        
+ 327        OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 337        
