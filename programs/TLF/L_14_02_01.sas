@@ -7,13 +7,7 @@
 ==========================================================*/
 
 /*----------------------------------------------------------
-  1. Set Output Path
-----------------------------------------------------------*/
-%let OUTFILE= &LISTDIR/Subject_Demographics_Listing(l_14_2_1).rtf;
-
-
-/*----------------------------------------------------------
-  2. Sort ADSL Dataset
+  1. Sort ADSL Dataset
 ----------------------------------------------------------*/
 proc sort data=adam.adsl
           out=work.adsl_demo;
@@ -22,7 +16,7 @@ run;
 
 
 /*----------------------------------------------------------
-  3. Prepare Demographics Listing Dataset
+  2. Prepare Demographics Listing Dataset
 ----------------------------------------------------------*/
 data work.demo_listing;
     set work.adsl_demo;
@@ -47,13 +41,13 @@ data work.demo_listing;
 run;
 
 /*----------------------------------------------------------
-  4. Generate Demographics Listing
+  3. Generate Demographics Listing
 ----------------------------------------------------------*/
 options nodate nonumber orientation=landscape missing=" ";
 
 ods listing close;
 
-ods rtf file="&OUTFILE"
+ods rtf file="&LISTDIR/Subject_Demographics_Listing(l_14_2_1).rtf"
     style=Journal
     startpage=yes;
 
@@ -111,7 +105,7 @@ ods listing;
 
 
 /*----------------------------------------------------------
-  5. Validation
+  4. Validation
 ----------------------------------------------------------*/
 
 proc freq data=work.demo_listing;
