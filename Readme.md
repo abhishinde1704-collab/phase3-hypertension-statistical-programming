@@ -149,7 +149,6 @@ Performed dataset comparisons and checked derivations, variable attributes, obse
 - Generated and reviewed validation reports.
 - Evaluated CDISC conformance findings and metadata-related issues.
 - Reviewed dataset structure, variable attributes, and standard compliance.
-
 ---
 
 ## 📈 Project Progress
