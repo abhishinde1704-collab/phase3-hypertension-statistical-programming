@@ -1,0 +1,400 @@
+ 
+ 1          OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 68         
+ 69         /*==========================================================
+ 70         Program: VS.sas
+ 71         Domain : Vital Sign (VS)
+ 72         Study  : HTN101-301
+ 73         ==========================================================*/
+ 74         
+ 75         data VS1;
+ 76         length STUDYID $12. DOMAIN $2. SUBJID $10. USUBJID $20. VSTESTCD $8. VSTEST $40.
+ 77                VSCAT $20. VSPOS $20. VSORRES $20. VSORRESU $15. VSSTRESC $20.
+ 78                VSSTRESU $15. VSSTAT $10. VSBLFL $1. VISIT $31.;
+ 79         set raw.vs(rename=(VSORRES=_VSORRES_NUM));
+ 80         
+ 81         /* VARIABLES FROM RAW VS DATASETS */
+ 82         STUDYID = "&STUDYID";
+ 83         DOMAIN  = "VS" ;
+ 84         SUBJID  = SUBJECT;
+ 85         
+ 86         /* Category Variable */
+ 87         If VSTEST in ("HEIGHT","WEIGHT","BMI") then VSCAT="BODY MEASUREMENTS";
+ 88         else VSCAT = "VITAL SIGNS";
+ 89         
+ 90         /* Result/Finding Variables */
+ 91         if not missing(_VSORRES_NUM) then do;
+ 92             VSORRES   = strip(put(_VSORRES_NUM, best12.));
+ 93             VSSTRESC  = strip(VSORRES);
+ 94             VSSTRESN  = _VSORRES_NUM;
+ 95             VSSTRESU  = VSORRESU;
+ 96             VSSTAT    = "";
+ 97         end;
+ 98         else do;
+ 99             VSORRES   = "";
+ 100            VSORRESU  = "";
+ 101            VSSTRESC  = "";
+ 102            VSSTRESN  = .;
+ 103            VSSTRESU  = "";
+ 104            VSSTAT    = "NOT DONE";
+ 105        
+ 106        end;
+ 107        drop _VSORRES_NUM;
+ 108        
+ 109        /* Standard Units */
+ 110        VSSTRESU = VSORRESU;
+ 111        
+ 112        /* Completion Status */
+ 113        if missing(VSORRES) then do;
+ 114            VSORRESU = "";
+ 115            VSSTAT = "NOT DONE";
+ 116        end;
+ 117        else do;
+ 118            VSSTAT = "";
+ 119        end;
+ 120        
+ 121        /* Baseline Flag */
+ 122        if VISITNUM = 2 and not missing(VSORRES) and VSORRES ne "" then
+ 123            VSBLFL = "Y";
+ 124        else
+ 125            VSBLFL = "";
+ 126        
+ 127        /* Date/Time Variable */
+ 128        VSDTC = VSDTC ;
+ 129        
+ 130        /* Position of Subject */
+ 131        if VSTESTCD in ("SYSBP", "DIABP") then VSPOS = "SITTING";
+ 132        
+ 133        keep STUDYID DOMAIN SUBJID VSTESTCD VSTEST VSCAT VSORRES VSORRESU
+ 134             VSSTRESC VSSTRESN VSSTRESU VSBLFL VISITNUM VISIT VSDTC VSPOS
+ 135             VSSTAT;
+ 136        run;
+ 
+ NOTE: Variable USUBJID is uninitialized.
+ NOTE: There were 2000 observations read from the data set RAW.VS.
+ NOTE: The data set WORK.VS1 has 2000 observations and 17 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.01 seconds
+       memory              1650.84k
+       OS Memory           31336.00k
+       Timestamp           10/20/2026 07:32:02 AM
+       Step Count                        711  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     216
+       Page Swaps                        0
+       Voluntary Context Switches        21
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           1040
+       
+ 
+ 137        
+ 138        /* Study Day Variable*/
+ 139        
+ 140        proc sort data=VS1 out=VS_SORT;
+ 141            by STUDYID SUBJID;
+ 142        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.VS1.
+ NOTE: The data set WORK.VS_SORT has 2000 observations and 17 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              2699.90k
+       OS Memory           32376.00k
+       Timestamp           10/20/2026 07:32:02 AM
+       Step Count                        712  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     330
+       Page Swaps                        0
+       Voluntary Context Switches        12
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           1040
+       
+ 
+ 143        
+ 144        proc sort data=sdtm.dm
+ 145            (keep=STUDYID SUBJID USUBJID RFSTDTC)
+ 146            out=DM_SORT;
+ 147            by STUDYID SUBJID;
+ 148        run;
+ 
+ NOTE: There were 100 observations read from the data set SDTM.DM.
+ NOTE: The data set WORK.DM_SORT has 100 observations and 4 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1223.56k
+       OS Memory           31084.00k
+       Timestamp           10/20/2026 07:32:02 AM
+       Step Count                        713  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     180
+       Page Swaps                        0
+       Voluntary Context Switches        18
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           280
+       
+ 
+ 149        
+ 150        data VS_ID;
+ 151            merge VS_SORT(in=a)
+ 152                  DM_SORT(in=b);
+ 153            by STUDYID SUBJID;
+ 154        
+ 155            if a;
+ 156        
+ 157        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.VS_SORT.
+ NOTE: There were 100 observations read from the data set WORK.DM_SORT.
+ NOTE: The data set WORK.VS_ID has 2000 observations and 19 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              2479.03k
+       OS Memory           32108.00k
+       Timestamp           10/20/2026 07:32:02 AM
+       Step Count                        714  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     318
+       Page Swaps                        0
+       Voluntary Context Switches        11
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           1288
+       
+ 
+ 158        
+ 159        data DM_DATE;
+ 160            set DM_SORT;
+ 161        
+ 162            format RFSTDT yymmdd10.;
+ 163        
+ 164            if not missing(RFSTDTC) then
+ 165            RFSTDT = input(substr(strip(RFSTDTC), 1, 10),yymmdd10.);
+ 166        
+ 167            keep USUBJID RFSTDT;
+ 168        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DM_SORT.
+ NOTE: The data set WORK.DM_DATE has 100 observations and 2 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1057.84k
+       OS Memory           30824.00k
+       Timestamp           10/20/2026 07:32:02 AM
+       Step Count                        715  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     122
+       Page Swaps                        0
+       Voluntary Context Switches        11
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 169        
+ 170        proc sort data=DM_DATE;
+ 171            by USUBJID;
+ 172        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DM_DATE.
+ NOTE: The data set WORK.DM_DATE has 100 observations and 2 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              927.96k
+       OS Memory           30824.00k
+       Timestamp           10/20/2026 07:32:02 AM
+       Step Count                        716  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     113
+       Page Swaps                        0
+       Voluntary Context Switches        12
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 173        
+ 174        proc sort data=VS_ID;
+ 175            by USUBJID;
+ 176        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.VS_ID.
+ NOTE: The data set WORK.VS_ID has 2000 observations and 19 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              2557.00k
+       OS Memory           32244.00k
+       Timestamp           10/20/2026 07:32:02 AM
+       Step Count                        717  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     396
+       Page Swaps                        0
+       Voluntary Context Switches        12
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           1288
+       
+ 
+ 177        
+ 178        data VS2;
+ 179            merge VS_ID(in=a)
+ 180                  DM_DATE(in=b);
+ 181            by USUBJID;
+ 182        
+ 183            if a;
+ 184        
+ 185            length EPOCH $40;
+ 186            format VSDT yymmdd10.;
+ 187        
+ 188            /* Convert VS collection date */
+ 189            if not missing(VSDTC) then
+ 190                VSDT = input(
+ 191                    substr(strip(VSDTC), 1, 10),
+ 192                    yymmdd10.
+ 193                );
+ 194        
+ 195            /* Derive study day */
+ 196            if not missing(VSDT) and not missing(RFSTDT) then do;
+ 197                if VSDT >= RFSTDT then
+ 198                    VSDY = VSDT - RFSTDT + 1;
+ 199                else
+ 200                    VSDY = VSDT - RFSTDT;
+ 201            end;
+ 202            else call missing(VSDY);
+ 203        
+ 204            /* Illustrative epoch derivation */
+ 205            if not missing(VSDT) and not missing(RFSTDT) then do;
+ 206                if VSDT < RFSTDT then
+ 207                    EPOCH = "SCREENING";
+ 208                else
+ 209                    EPOCH = "TREATMENT";
+ 210            end;
+ 211            else call missing(EPOCH);
+ 212        
+ 213            drop VSDT RFSTDT;
+ 214        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.VS_ID.
+ NOTE: There were 100 observations read from the data set WORK.DM_DATE.
+ NOTE: The data set WORK.VS2 has 2000 observations and 21 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              2775.68k
+       OS Memory           32492.00k
+       Timestamp           10/20/2026 07:32:02 AM
+       Step Count                        718  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     386
+       Page Swaps                        0
+       Voluntary Context Switches        10
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           1544
+       
+ 
+ 215        
+ 216        
+ 217        /* Sequence Variable */
+ 218        data final;
+ 219        set VS2;
+ 220        by USUBJID;
+ 221        
+ 222        if first.USUBJID then VSSEQ = 1;
+ 223        else VSSEQ +1;
+ 224        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.VS2.
+ NOTE: The data set WORK.FINAL has 2000 observations and 22 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.01 seconds
+       memory              2503.40k
+       OS Memory           32360.00k
+       Timestamp           10/20/2026 07:32:02 AM
+       Step Count                        719  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     378
+       Page Swaps                        0
+       Voluntary Context Switches        12
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           1544
+       
+ 
+ 225        
+ 226        /* Final Dataset */
+ 227        data sdtm.vs (label="Vital Sign");
+ 228             retain STUDYID DOMAIN USUBJID VSSEQ VSTESTCD VSTEST VSCAT
+ 229             VSPOS VSORRES VSORRESU VSSTRESC VSSTRESN VSSTRESU VSSTAT
+ 230             VSBLFL VISITNUM VISIT EPOCH VSDTC VSDY;
+ 231        
+ 232            set final;
+ 233        
+ 234            label
+ 235               STUDYID  = "Study Identifier"
+ 236               DOMAIN   = "Domain Abbreviation"
+ 237               USUBJID  = "Unique Subject Identifier"
+ 238               VSSEQ    = "Sequence Number"
+ 239               VSTESTCD = "Vital Signs Test Short Name"
+ 240               VSTEST   = "Vital Signs Test Name"
+ 241               VSCAT    = "Category for Vital Signs"
+ 242               VSPOS    = "Vital Signs Position of Subject"
+ 243               VSORRES  = "Result or Finding in Original Units"
+ 244               VSORRESU = "Original Units"
+ 245               VSSTRESC = "Character Result/Finding in Std Format"
+ 246               VSSTRESN = "Numeric Result/Finding in Standard Units"
+ 247               VSSTRESU = "Standard Units"
+ 248               VSSTAT   = "Completion Status"
+ 249               VSBLFL   = "Baseline Flag"
+ 250               VISITNUM = "Visit Number"
+ 251               VISIT    = "Visit Name"
+ 252               EPOCH    = "Epoch"
+ 253               VSDTC    = "Date/Time of Measurements"
+ 254               VSDY     = "Study Day of Vital Signs"
+ 255               ;
+ 256        keep STUDYID DOMAIN USUBJID VSSEQ VSTESTCD VSTEST VSCAT
+ 257             VSPOS VSORRES VSORRESU VSSTRESC VSSTRESN VSSTRESU VSSTAT
+ 258             VSBLFL VISITNUM VISIT EPOCH VSDTC VSDY;
+ 259        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.FINAL.
+ NOTE: The data set SDTM.VS has 2000 observations and 20 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              2276.81k
+       OS Memory           32104.00k
+       Timestamp           10/20/2026 07:32:02 AM
+       Step Count                        720  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     326
+       Page Swaps                        0
+       Voluntary Context Switches        64
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           1296
+       
+ 
+ 260        
+ 261        OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 271        

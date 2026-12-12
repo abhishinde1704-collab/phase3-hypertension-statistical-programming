@@ -1,0 +1,169 @@
+ 
+ 1          OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 68         
+ 69         
+ 70         /*==========================================================
+ 71           Study  : HTN101-301
+ 72           Domain : TS - Trial Summary
+ 73           Purpose: Create the SDTM TS dataset
+ 74          ==========================================================*/
+ 75         
+ 76         data TS1;
+ 77         length  STUDYID  $12. DOMAIN $2. TSPARMCD $8. TSPARM $30. TSVAL $178. TSVALNF $20.
+ 78                 TSVALCD $20. TSVDTC $20. TSVCDREF $20. TSVCDVER $20.;
+ 79         
+ 80             /* Study-level identifiers */
+ 81             STUDYID = "HTN101-301";
+ 82             DOMAIN  = "TS";
+ 83         
+ 84             /* Parameter: planned number of subjects */
+ 85             TSPARMCD = "PLANSUB";
+ 86             TSPARM   = "Planned Number of Subjects";
+ 87             TSVAL    = "100";
+ 88             output;
+ 89         
+ 90             /* Parameter: study phase */
+ 91             TSPARMCD = "PHASE";
+ 92             TSPARM   = "Trial Phase";
+ 93             TSVAL    = "Phase III";
+ 94             output;
+ 95         
+ 96             /* Parameter: indication */
+ 97             TSPARMCD = "INDIC";
+ 98             TSPARM   = "Trial Indication";
+ 99             TSVAL    = "Hypertension";
+ 100            output;
+ 101        
+ 102            /* Parameter: planned treatment */
+ 103            TSPARMCD = "TRT";
+ 104            TSPARM   = "Planned Treatment";
+ 105            TSVAL    = "HTN-101 50 mg";
+ 106            output;
+ 107        
+ 108            TSPARMCD = "TRT";
+ 109            TSPARM   = "Planned Treatment";
+ 110            TSVAL    = "Placebo";
+ 111            output;
+ 112        
+ 113            /* Parameter: planned study duration */
+ 114            TSPARMCD = "DUR";
+ 115            TSPARM   = "Planned Trial Duration";
+ 116            TSVAL    = "12 Weeks";
+ 117            output;
+ 118        
+ 119            /* Parameter: allocation */
+ 120            TSPARMCD = "RANDOM";
+ 121            TSPARM   = "Trial Type";
+ 122            TSVAL    = "Randomized";
+ 123            output;
+ 124        
+ 125            /* Parameter: blinding */
+ 126            TSPARMCD = "BLIND";
+ 127            TSPARM   = "Trial Blinding Schema";
+ 128            TSVAL    = "Double-Blind";
+ 129            output;
+ 130        
+ 131            /* Sequence number */
+ 132            TSSEQ = _N_;
+ 133        
+ 134        
+ 135            /*--- Study Start Date ---*/
+ 136            TSPARMCD = "SSTDTC";
+ 137            TSPARM   = "Study Start Date";
+ 138            TSVAL    = "2024-01-15";
+ 139            output;
+ 140        
+ 141            /*--- Study End Date ---*/
+ 142            TSPARMCD = "SENDTC";
+ 143            TSPARM   = "Study End Date";
+ 144            TSVAL    = "2024-06-30";
+ 145            output;
+ 146        
+ 147            /*--- Sex of Participants ---*/
+ 148            TSPARMCD = "SEX";
+ 149            TSPARM   = "Sex of Participants";
+ 150            TSVAL    = "BOTH";
+ 151            output;
+ 152        
+ 153            keep STUDYID DOMAIN TSSEQ TSPARMCD TSPARM TSVAL
+ 154                 TSVALNF TSVALCD TSVDTC TSVCDREF TSVCDVER
+ 155                 TSPARMCD TSPARM TSVAL;
+ 156        run;
+ 
+ NOTE: Variable TSVALNF is uninitialized.
+ NOTE: Variable TSVALCD is uninitialized.
+ NOTE: Variable TSVDTC is uninitialized.
+ NOTE: Variable TSVCDREF is uninitialized.
+ NOTE: Variable TSVCDVER is uninitialized.
+ NOTE: The data set WORK.TS1 has 11 observations and 11 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              821.50k
+       OS Memory           30564.00k
+       Timestamp           10/20/2026 07:31:49 AM
+       Step Count                        704  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     86
+       Page Swaps                        0
+       Voluntary Context Switches        10
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 157        
+ 158        /* Creating the final dataset */
+ 159        data SDTM.TS  (label="Trial Summary");
+ 160        
+ 161        retain STUDYID DOMAIN TSSEQ TSPARMCD TSPARM TSVAL
+ 162               TSVALNF TSVALCD TSVDTC TSVCDREF TSVCDVER
+ 163               TSPARMCD TSPARM TSVAL;
+ 164        
+ 165               set TS1;
+ 166        
+ 167        label STUDYID  = "Study Identifier"
+ 168          DOMAIN   = "Domain Abbreviation"
+ 169          TSSEQ    = "Sequence Number"
+ 170          TSPARMCD = "Trial Summary Parameter Short Name"
+ 171          TSPARM   = "Trial Summary Parameter"
+ 172          TSVAL    = "Parameter Value"
+ 173          TSVALNF  = "Parameter Null Flavor"
+ 174          TSVALCD  = "Parameter Value Code"
+ 175          TSVDTC   = "Date/Time of Value"
+ 176          TSVCDREF = "Name of Reference Terminology"
+ 177          TSVCDVER = "Version of Reference Terminology"
+ 178          TSPARMCD = "Trial Summary Parameter Short Name"
+ 179          TSPARM   = "Trial Summary Parameter Name"
+ 180          TSVAL    = "Trial Summary Value"
+ 181          ;
+ 182        
+ 183        keep  STUDYID DOMAIN TSSEQ TSPARMCD TSPARM TSVAL
+ 184              TSVALNF TSVALCD TSVDTC TSVCDREF TSVCDVER
+ 185              TSPARMCD TSPARM TSVAL;
+ 186        
+ 187        run;
+ 
+ NOTE: There were 11 observations read from the data set WORK.TS1.
+ NOTE: The data set SDTM.TS has 11 observations and 11 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1060.28k
+       OS Memory           30824.00k
+       Timestamp           10/20/2026 07:31:49 AM
+       Step Count                        705  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     120
+       Page Swaps                        0
+       Voluntary Context Switches        36
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 188        
+ 189        OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 199        

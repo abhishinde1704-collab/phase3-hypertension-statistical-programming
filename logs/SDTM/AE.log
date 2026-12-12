@@ -1,0 +1,396 @@
+ 
+ 1          OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ NOTE: ODS statements in the SAS Studio environment may disable some output features.
+ 69         
+ 70         /*==========================================================
+ 71         Program: AE.sas
+ 72         Domain : Adverse Event (AE)
+ 73         Study  : HTN101-301
+ 74         ==========================================================*/
+ 75         
+ 76         /*==========================================================
+ 77           Preparing DM to get SITEID
+ 78         ==========================================================*/
+ 79         proc sort data=sdtm.dm (keep=SUBJID SITEID) out=dm_site;
+ 80             by SUBJID;
+ 81         run;
+ 
+ NOTE: There were 100 observations read from the data set SDTM.DM.
+ NOTE: The data set WORK.DM_SITE has 100 observations and 2 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.01 seconds
+       memory              1237.75k
+       OS Memory           31852.00k
+       Timestamp           10/20/2026 07:30:57 AM
+       Step Count                        652  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     181
+       Page Swaps                        0
+       Voluntary Context Switches        19
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           280
+       
+ 
+ 82         
+ 83         proc sort data=raw.ae out=ae_sorted;
+ 84             by SUBJECT;
+ 85         run;
+ 
+ NOTE: There were 122 observations read from the data set RAW.AE.
+ NOTE: The data set WORK.AE_SORTED has 122 observations and 15 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1190.87k
+       OS Memory           31852.00k
+       Timestamp           10/20/2026 07:30:57 AM
+       Step Count                        653  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     143
+       Page Swaps                        0
+       Voluntary Context Switches        20
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 86         
+ 87         data AE1;
+ 88         Length STUDYID $12. DOMAIN $2. USUBJID $20. SUBJID $10. AETERM $200. AEDECOD $200.
+ 89                AEBODSYS $84. AESEV $10. AEREL $40. AEACN $30. AEOUT $30. AEENRF $20.;
+ 90         
+ 91             merge ae_sorted (in=a rename=(SUBJECT=SUBJID))
+ 92                   dm_site (in=b);
+ 93             by SUBJID;
+ 94             if a;
+ 95         
+ 96         /* VARIABLES FROM RAW AE DATASETS */
+ 97         STUDYID = "&STUDYID";
+ 98         DOMAIN  = "AE";
+ 99         USUBJID = catx("-",STUDYID,SITEID,SUBJID);
+ 100        
+ 101        /* Dictionary-derived Term */
+ 102        AEDECOD = upcase(AETERM);
+ 103        
+ 104        /* Body System or Organ class */
+ 105        AEBODSYS = "GENERAL DISORDER";
+ 106        
+ 107        /* Serious Event */
+ 108        AESER   = substr(upcase(strip(AESER)),1,1);
+ 109        AESDTH  = substr(upcase(strip(AESDTH)),1,1);
+ 110        AESLIFE = substr(upcase(strip(AESLIFE)),1,1);
+ 111        AESHOSP = substr(upcase(strip(AESHOSP)),1,1);
+ 112        AESDISAB= substr(upcase(strip(AESDISAB)),1,1);
+ 113        AESCONG = substr(upcase(strip(AESCONG)),1,1);
+ 114        AESMIE  = substr(upcase(strip(AESMIE)),1,1);
+ 115        
+ 116        if AEOUT = "FATAL" then AESDTH = "Y";
+ 117        
+ 118        /* Consistency rule */
+ 119        if AESER = "Y" and AESDTH="N" and AESLIFE="N" and AESHOSP="N"
+ 120           and AESDISAB="N" and AESCONG="N" and AESMIE="N" then do;
+ 121            AESHOSP = "Y";   /* default to hospitalization */
+ 122        end;
+ 123        
+ 124        /* Action Taken */
+ 125        if not missing(AEACN) then AEACN = upcase(AEACN);
+ 126        else AEACN = "DOSE NOT CHANGED";
+ 127        
+ 128        /* AE Outcome */
+ 129        if not missing(AEOUT) then AEOUT = upcase(AEOUT);
+ 130        else AEOUT = "RECOVERED/RESOLVED";
+ 131        
+ 132        /* If AEOUT says NOT RECOVERED, blank AEENDTC */
+ 133        if AEOUT = "NOT RECOVERED/NOT RESOLVED" then do;
+ 134            AEENDTC = "";
+ 135            AEENRF  = "ONGOING";
+ 136        end;
+ 137        
+ 138        /* If AEOUT says RECOVERED but no end date, set to UNKNOWN */
+ 139        if AEOUT in ("RECOVERED/RESOLVED")
+ 140           and missing(AEENDTC) then do;
+ 141            AEOUT = "UNKNOWN";
+ 142        end;
+ 143        
+ 144        /* End Relative to Reference Period */
+ 145        if missing(AEENDTC) THEN AEENRF = "ONGOING";
+ 146        else AEENRF = "";
+ 147        
+ 148        KEEP STUDYID DOMAIN USUBJID SUBJID AETERM AEDECOD AEBODSYS AESTDTC
+ 149             AEENDTC AESEV AESER AESDTH AESLIFE AESHOSP
+ 150             AESDISAB AESCONG AESMIE AEREL AEACN AEOUT AEENRF;
+ 151        
+ 152        RUN;
+ 
+ NOTE: There were 122 observations read from the data set WORK.AE_SORTED.
+ NOTE: There were 100 observations read from the data set WORK.DM_SITE.
+ NOTE: The data set WORK.AE1 has 122 observations and 21 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1609.28k
+       OS Memory           31852.00k
+       Timestamp           10/20/2026 07:30:57 AM
+       Step Count                        654  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     150
+       Page Swaps                        0
+       Voluntary Context Switches        9
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 153        
+ 154        /* Study Day Variable*/
+ 155        proc sort data=AE1;by USUBJID;run;
+ 
+ NOTE: There were 122 observations read from the data set WORK.AE1.
+ NOTE: The data set WORK.AE1 has 122 observations and 21 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              947.90k
+       OS Memory           31592.00k
+       Timestamp           10/20/2026 07:30:57 AM
+       Step Count                        655  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     92
+       Page Swaps                        0
+       Voluntary Context Switches        10
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 156        
+ 157        /* Extracting Datepart from Dm dates */
+ 158        Data dm1;
+ 159        SET sdtm.dm;
+ 160        RFSTDT = INPUT(SUBSTR(RFSTDTC,1,10),YYMMDD10.);
+ 161        RFXSTDT = INPUT(SUBSTR(RFXSTDTC,1,10),YYMMDD10.);
+ 162        RFXENDT = INPUT(SUBSTR(RFXENDTC,1,10),YYMMDD10.);
+ 163        keep USUBJID RFSTDT RFXSTDT RFXENDT;
+ 164        RUN;
+ 
+ NOTE: There were 100 observations read from the data set SDTM.DM.
+ NOTE: The data set WORK.DM1 has 100 observations and 4 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1093.34k
+       OS Memory           31592.00k
+       Timestamp           10/20/2026 07:30:57 AM
+       Step Count                        656  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     120
+       Page Swaps                        0
+       Voluntary Context Switches        18
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 165        
+ 166        proc sort data=dm1;by USUBJID;run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DM1.
+ NOTE: The data set WORK.DM1 has 100 observations and 4 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              926.65k
+       OS Memory           31592.00k
+       Timestamp           10/20/2026 07:30:57 AM
+       Step Count                        657  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     112
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 167        
+ 168        /* EPOCH */
+ 169        Data AE2;
+ 170        merge AE1(in=a) DM1(in=b);
+ 171        by USUBJID;
+ 172        if a;
+ 173        
+ 174        length EPOCH $20.;
+ 175        if missing(AESTDTC) then EPOCH = "";
+ 176        else if AESTDTC < RFXSTDTC then EPOCH = "SCREENING";
+ 177        else if AESTDTC <= RFXENDTC then EPOCH = "TREATMENT";
+ 178        else EPOCH = "FOLLOW-UP";
+ 179        
+ 180        /* AESTDY & AEENDY */
+ 181        /* Converting ISO dates to Numeric */
+ 182        if not missing(AESTDTC) then AESTDT=input(AESTDTC,yymmdd10.);
+ 183        if not missing(AEENDTC) then AEENDT=input(AEENDTC,yymmdd10.);
+ 184        
+ 185        format AESTDT AEENDT yymmdd10;
+ 186        
+ 187        /* Study Start Day (AESTDY) */
+ 188        if not missing(AESTDT) and not missing(RFSTDT) then do;
+ 189        if AESTDT >= RFSTDT then AESTDY = AESTDT - RFSTDT + 1;
+ 190        else AESTDY =  AESTDT - RFSTDT;
+ 191        end;
+ 192        
+ 193        /* Study End Day (AEENDY) */
+ 194        if not missing(AEENDT) and not missing (RFSTDT) then do;
+ 195        if AEENDT >= RFSTDT then AEENDY = AEENDT - RFSTDT + 1;
+ 196        else AEENDY = AEENDT - RFSTDT;
+ 197        end;
+ 198        
+ 199        drop AESTDT AEENDT RFSTDT RFXSTDT RFXENDT;
+ 200        run;
+ 
+ NOTE: Variable RFXSTDTC is uninitialized.
+ NOTE: Variable RFXENDTC is uninitialized.
+ NOTE: Variable yymmdd10 is uninitialized.
+ NOTE: There were 122 observations read from the data set WORK.AE1.
+ NOTE: There were 100 observations read from the data set WORK.DM1.
+ NOTE: The data set WORK.AE2 has 122 observations and 26 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1694.90k
+       OS Memory           31852.00k
+       Timestamp           10/20/2026 07:30:57 AM
+       Step Count                        658  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     131
+       Page Swaps                        0
+       Voluntary Context Switches        11
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 201        
+ 202        /* Sequence Variable */
+ 203        proc sort data=AE2;by USUBJID;run;
+ 
+ NOTE: There were 122 observations read from the data set WORK.AE2.
+ NOTE: The data set WORK.AE2 has 122 observations and 26 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              955.00k
+       OS Memory           31592.00k
+       Timestamp           10/20/2026 07:30:57 AM
+       Step Count                        659  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     89
+       Page Swaps                        0
+       Voluntary Context Switches        12
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 204        
+ 205        data final;
+ 206        set AE2;
+ 207        by USUBJID;
+ 208        
+ 209        if first.USUBJID then AESEQ = 1;
+ 210        else AESEQ + 1;
+ 211        
+ 212        run;
+ 
+ NOTE: There were 122 observations read from the data set WORK.AE2.
+ NOTE: The data set WORK.FINAL has 122 observations and 27 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1197.53k
+       OS Memory           31592.00k
+       Timestamp           10/20/2026 07:30:57 AM
+       Step Count                        660  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     97
+       Page Swaps                        0
+       Voluntary Context Switches        12
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 213        
+ 214        /* Final Dataset */
+ 215        data sdtm.AE (label="Adverse Event");
+ 216        
+ 217        retain STUDYID DOMAIN USUBJID AESEQ AETERM AEDECOD AEBODSYS EPOCH
+ 218               AESTDTC AEENDTC AESTDY AEENDY AESEV AESER AEREL AEACN AEOUT
+ 219               AESDTH AESLIFE AESHOSP AESDISAB AESCONG AESMIE AEENRF;
+ 220        
+ 221               set final;
+ 222        
+ 223               label STUDYID  = "Study Identifier"
+ 224                     DOMAIN   = "Domain Abbreviation"
+ 225                     USUBJID  = "Unique Subject Identifier"
+ 226                     AESEQ    = "Sequence Number"
+ 227                     AETERM   = "Reported Term for the Adverse Event"
+ 228                     AEDECOD  = "Dictionary-Derived Term"
+ 229                     AEBODSYS = "Body System or Organ Class"
+ 230                     EPOCH    = "Epoch"
+ 231                     AESTDTC  = "Start Date/Time of Adverse Event"
+ 232                     AEENDTC  = "End Date/Time of Adverse Event"
+ 233                     AESTDY   = "Study Day of Start of Adverse Event"
+ 234                     AEENDY   = "Study Day of End of Adverse Event"
+ 235                     AESEV    = "Severity/Intensity"
+ 236                     AESER    = "Serious Event"
+ 237                     AEACN    = "Action Taken with Study Treatment"
+ 238                     AEREL    = "Causality"
+ 239                     AEOUT    = "Outcome of Adverse Event"
+ 240                     AESDTH   = "Results in Death"
+ 241                     AESLIFE  = "Life Threatening"
+ 242                     AESHOSP  = "Requires or Prolongs Hospitalization"
+ 243                     AESDISAB = "Persist or Signif Disability/Incapacity"
+ 244                     AESCONG  = "Congenital Anomaly or Birth Defect"
+ 245                     AESMIE   = "Other Medically Important Serious Event"
+ 246                     AEENRF   = "End Relative to Reference Period"
+ 247                ;
+ 248        
+ 249        keep  STUDYID DOMAIN USUBJID AESEQ AETERM AEDECOD AEBODSYS EPOCH
+ 250              AESTDTC AEENDTC AESTDY AEENDY AESEV AESER AEREL AEACN AEOUT
+ 251              AESDTH AESLIFE AESHOSP AESDISAB AESCONG AESMIE AEENRF;
+ 252        
+ 253        run;
+ 
+ NOTE: There were 122 observations read from the data set WORK.FINAL.
+ NOTE: The data set SDTM.AE has 122 observations and 24 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              1130.65k
+       OS Memory           31592.00k
+       Timestamp           10/20/2026 07:30:57 AM
+       Step Count                        661  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     98
+       Page Swaps                        0
+       Voluntary Context Switches        35
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 254        
+ 255        OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 265        

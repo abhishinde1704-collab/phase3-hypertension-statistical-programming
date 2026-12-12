@@ -1,0 +1,370 @@
+ 
+ 1          OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 68         
+ 69         /*==========================================================
+ 70          Program: LB.sas
+ 71          Domain : Laboratory (LB)
+ 72          Study  : HTN101-301
+ 73         ==========================================================*/
+ 74         
+ 75         data LB1;
+ 76         length STUDYID $12. DOMAIN $2. SUBJID $10. USUBJID $20. LBTESTCD $8. LBTEST $40.
+ 77                LBCAT $40. LBORRESU $15. LBSTRESC $20. LBSTRESU $15. LBSTAT $10.
+ 78                LBSPEC $40. LBMETHOD $40. VISIT $40. ;
+ 79         
+ 80         set raw.lb;
+ 81         
+ 82         /* VARIABLES FROM RAW LB DATASETS */
+ 83         STUDYID = "&STUDYID";
+ 84         DOMAIN ="LB";
+ 85         SUBJID = SUBJECT;
+ 86         
+ 87         /* Category Variable */
+ 88         select (LBTESTCD);
+ 89             when ("SODIUM", "K", "CREAT", "GLUC",
+ 90                   "ALT", "AST", "BUN", "ALBUMIN", "BILIRUBIN")
+ 91                 LBCAT = "CHEMISTRY";
+ 92         
+ 93             when ("HGB", "HCT", "WBC", "RBC", "PLT", "MCV", "MCH", "MCHC")
+ 94                 LBCAT = "HEMATOLOGY";
+ 95         
+ 96             when ("PROTEIN", "GLUCOSE_URINE", "PH", "SPGRAV")
+ 97                 LBCAT = "URINALYSIS";
+ 98         
+ 99             when ("PT", "APTT", "INR")
+ 100                LBCAT = "COAGULATION";
+ 101        
+ 102            otherwise LBCAT = "OTHER";
+ 103        end;
+ 104        
+ 105        /* Standard Result or Findings Variable */
+ 106        LBSTRESC = strip(LBORRES);
+ 107        LBSTRESN = LBORRES;
+ 108        LBSTRESU = LBORRESU;
+ 109        
+ 110        if missing(LBORRES) then do;
+ 111            LBORRESU = "";
+ 112            LBSTAT = "NOT DONE";
+ 113        end;
+ 114        else do;
+ 115            LBSTAT = "";
+ 116        end;
+ 117        
+ 118        /* Specimen, Method, and Test Number — test-level constants */
+ 119        select (LBTESTCD);
+ 120        
+ 121            /* CHEMISTRY (SERUM) */
+ 122            when ("SODIUM") do;
+ 123                LBSPEC   = "SERUM";
+ 124                LBMETHOD = "ION-SELECTIVE ELECTRODE";
+ 125                LBTPTNUM = 1;
+ 126            end;
+ 127        
+ 128            when ("K") do;
+ 129                LBSPEC   = "SERUM";
+ 130                LBMETHOD = "ION-SELECTIVE ELECTRODE";
+ 131                LBTPTNUM = 2;
+ 132            end;
+ 133        
+ 134            when ("CREAT") do;
+ 135                LBSPEC   = "SERUM";
+ 136                LBMETHOD = "ENZYMATIC";
+ 137                LBTPTNUM = 3;
+ 138            end;
+ 139        
+ 140            when ("GLUC") do;
+ 141                LBSPEC   = "SERUM";
+ 142                LBMETHOD = "HEXOKINASE";
+ 143                LBTPTNUM = 4;
+ 144            end;
+ 145        
+ 146            when ("ALT") do;
+ 147                LBSPEC   = "SERUM";
+ 148                LBMETHOD = "ENZYMATIC";
+ 149                LBTPTNUM = 5;
+ 150            end;
+ 151        
+ 152            when ("AST") do;
+ 153                LBSPEC   = "SERUM";
+ 154                LBMETHOD = "ENZYMATIC";
+ 155                LBTPTNUM = 6;
+ 156            end;
+ 157        
+ 158            when ("BUN") do;
+ 159                LBSPEC   = "SERUM";
+ 160                LBMETHOD = "UREASE";
+ 161                LBTPTNUM = 7;
+ 162            end;
+ 163        
+ 164            when ("ALBUMIN") do;
+ 165                LBSPEC   = "SERUM";
+ 166                LBMETHOD = "BCG";
+ 167                LBTPTNUM = 8;
+ 168            end;
+ 169        
+ 170            when ("BILIRUBIN") do;
+ 171                LBSPEC   = "SERUM";
+ 172                LBMETHOD = "COLORIMETRIC";
+ 173                LBTPTNUM = 9;
+ 174            end;
+ 175        
+ 176            /* HEMATOLOGY (WHOLE BLOOD) */
+ 177            when ("HGB", "HCT", "WBC", "RBC", "PLT", "MCV", "MCH", "MCHC") do;
+ 178                LBSPEC   = "WHOLE BLOOD";
+ 179                LBMETHOD = "AUTOMATED COUNT";
+ 180                LBTPTNUM = 1;      /* restarts within its own panel */
+ 181            end;
+ 182        
+ 183            /* URINALYSIS */
+ 184            when ("PROTEIN", "GLUCOSE_URINE", "PH", "SPGRAV") do;
+ 185                LBSPEC   = "URINE";
+ 186                LBMETHOD = "DIPSTICK";
+ 187                LBTPTNUM = 1;
+ 188            end;
+ 189        
+ 190            /* COAGULATION (PLASMA) */
+ 191            when ("PT")   do; LBSPEC="PLASMA"; LBMETHOD="COAGULOMETRY"; LBTPTNUM=1; end;
+ 192            when ("APTT") do; LBSPEC="PLASMA"; LBMETHOD="COAGULOMETRY"; LBTPTNUM=2; end;
+ 193            when ("INR")  do; LBSPEC="PLASMA"; LBMETHOD="COAGULOMETRY"; LBTPTNUM=3; end;
+ 194        
+ 195            otherwise do;
+ 196                LBSPEC   = "SERUM";
+ 197                LBMETHOD = "UNKNOWN";
+ 198                LBTPTNUM = 99;
+ 199            end;
+ 200        end;
+ 201        
+ 202        keep STUDYID DOMAIN SUBJID LBTESTCD LBTEST LBCAT LBORRES LBORRESU
+ 203             LBSTRESC LBSTRESN LBSTRESU LBSTNRLO LBSTNRHI LBSTAT LBSPEC
+ 204             LBMETHOD VISITNUM VISIT LBDTC LBTPTNUM;
+ 205        run;
+ 
+ NOTE: Numeric values have been converted to character values at the places given by: (Line):(Column).
+       106:18   
+ NOTE: Variable USUBJID is uninitialized.
+ NOTE: There were 3000 observations read from the data set RAW.LB.
+ NOTE: The data set WORK.LB1 has 3000 observations and 20 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              2561.56k
+       OS Memory           33000.00k
+       Timestamp           10/20/2026 07:31:35 AM
+       Step Count                        693  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     396
+       Page Swaps                        0
+       Voluntary Context Switches        22
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           2328
+       
+ 
+ 206        
+ 207        /* Study Day Variable and USUBJID */
+ 208        
+ 209        /* Step 1: Sort raw LB */
+ 210        proc sort data=LB1;
+ 211            by STUDYID SUBJID;
+ 212        run;
+ 
+ NOTE: There were 3000 observations read from the data set WORK.LB1.
+ NOTE: The data set WORK.LB1 has 3000 observations and 20 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              4124.96k
+       OS Memory           34420.00k
+       Timestamp           10/20/2026 07:31:35 AM
+       Step Count                        694  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     768
+       Page Swaps                        0
+       Voluntary Context Switches        12
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           2312
+       
+ 
+ 213        
+ 214        /* Step 2: Prepare subject identifiers and RFSTDTC from DM */
+ 215        proc sort data=sdtm.dm
+ 216                  (keep=STUDYID SUBJID USUBJID RFSTDTC)
+ 217                  out=DM1;
+ 218            by STUDYID SUBJID;
+ 219        run;
+ 
+ NOTE: There were 100 observations read from the data set SDTM.DM.
+ NOTE: The data set WORK.DM1 has 100 observations and 4 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1222.37k
+       OS Memory           31340.00k
+       Timestamp           10/20/2026 07:31:35 AM
+       Step Count                        695  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     180
+       Page Swaps                        0
+       Voluntary Context Switches        21
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           280
+       
+ 
+ 220        
+ 221        /* Step 3: Merge DM identifiers and reference start date into LB */
+ 222        data LB2;
+ 223            merge LB1(in=a)
+ 224                  DM1(in=b);
+ 225            by STUDYID SUBJID;
+ 226        
+ 227            if a;
+ 228        
+ 229            length EPOCH $40;
+ 230            format LBDT RFSTDT yymmdd10.;
+ 231        
+ 232            /* Convert collection date */
+ 233            if not missing(LBDTC) then
+ 234                LBDT = input(substr(strip(LBDTC),1,10), yymmdd10.);
+ 235        
+ 236            /* Convert reference start date */
+ 237            if not missing(RFSTDTC) then
+ 238                RFSTDT = input(substr(strip(RFSTDTC),1,10), yymmdd10.);
+ 239        
+ 240            /* Derive study day */
+ 241            if not missing(LBDT) and not missing(RFSTDT) then do;
+ 242                if LBDT >= RFSTDT then
+ 243                    LBDY = LBDT - RFSTDT + 1;
+ 244                else
+ 245                    LBDY = LBDT - RFSTDT;
+ 246            end;
+ 247            else call missing(LBDY);
+ 248        
+ 249            /* Illustrative epoch derivation */
+ 250            if not missing(LBDT) and not missing(RFSTDT) then do;
+ 251                if LBDT < RFSTDT then
+ 252                    EPOCH = "SCREENING";
+ 253                else
+ 254                    EPOCH = "TREATMENT";
+ 255            end;
+ 256            else call missing(EPOCH);
+ 257        
+ 258            drop LBDT RFSTDT RFSTDTC;
+ 259        run;
+ 
+ NOTE: There were 3000 observations read from the data set WORK.LB1.
+ NOTE: There were 100 observations read from the data set WORK.DM1.
+ NOTE: The data set WORK.LB2 has 3000 observations and 23 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              3926.56k
+       OS Memory           34412.00k
+       Timestamp           10/20/2026 07:31:35 AM
+       Step Count                        696  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     639
+       Page Swaps                        0
+       Voluntary Context Switches        10
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           2568
+       
+ 
+ 260        
+ 261        /* Sequence Variable */
+ 262        data final;
+ 263        set LB2;
+ 264        
+ 265        if first.USUBJID then LBSEQ = 1;
+ 266        else LBSEQ + 1;
+ 267        run;
+ 
+ NOTE: Variable 'first.USUBJID'n is uninitialized.
+ NOTE: There were 3000 observations read from the data set WORK.LB2.
+ NOTE: The data set WORK.FINAL has 3000 observations and 24 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              3558.43k
+       OS Memory           34408.00k
+       Timestamp           10/20/2026 07:31:35 AM
+       Step Count                        697  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     634
+       Page Swaps                        0
+       Voluntary Context Switches        11
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           2568
+       
+ 
+ 268        
+ 269        /* Final Dataset */
+ 270        data sdtm.lb (LABEL= "Laboratory") ;
+ 271        
+ 272        retain STUDYID DOMAIN USUBJID LBSEQ LBTESTCD LBTEST LBCAT LBORRES
+ 273               LBORRESU LBSTRESC LBSTRESN LBSTRESU LBSTNRLO LBSTNRHI LBSTAT
+ 274               LBSPEC LBMETHOD VISITNUM VISIT EPOCH LBDTC LBDY LBTPTNUM;
+ 275        
+ 276               set final;
+ 277        
+ 278               label STUDYID  = "Study Identifier"
+ 279                     DOMAIN   = "Domain Abbreviation"
+ 280                     USUBJID  = "Unique Subject Identifier"
+ 281                     LBSEQ    = "Sequence Number"
+ 282                     LBTESTCD = "Lab Test or Examination Short Name"
+ 283                     LBTEST   = "Lab Test or Examination Name"
+ 284                     LBCAT    = "Category for Lab Test"
+ 285                     LBORRES  = "Result or Finding in Original Units"
+ 286                     LBORRESU = "Original Units"
+ 287                     LBSTRESC = "Character Result/Finding in Std Format"
+ 288                     LBSTRESN = "Numeric Result/Finding in Standard Units"
+ 289                     LBSTRESU = "Standard Units"
+ 290                     LBSTNRLO = "Reference Range Lower Limit-Std Units"
+ 291                     LBSTNRHI = "Reference Range Upper Limit-Std Units"
+ 292                     LBSTAT   = "Completion Status"
+ 293                     LBSPEC   = "Specimen Type"
+ 294                     LBMETHOD = "Method of Test or Examination"
+ 295                     VISITNUM = "Visit Number"
+ 296                     VISIT    = "Visit Name"
+ 297                     EPOCH    = "Epoch"
+ 298                     LBDTC    = "Date/Time of Specimen Collection"
+ 299                     LBDY     = "Study Day of Specimen Collection"
+ 300                     LBTPTNUM = "Planned Time Point Number"
+ 301                 ;
+ 302        
+ 303        keep STUDYID DOMAIN USUBJID LBSEQ LBTESTCD LBTEST LBCAT LBORRES
+ 304             LBORRESU LBSTRESC LBSTRESN LBSTRESU LBSTNRLO LBSTNRHI LBSTAT
+ 305             LBSPEC LBMETHOD VISITNUM VISIT EPOCH LBDTC LBDY LBTPTNUM;
+ 306        
+ 307        run;
+ 
+ NOTE: There were 3000 observations read from the data set WORK.FINAL.
+ NOTE: The data set SDTM.LB has 3000 observations and 23 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.02 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.01 seconds
+       memory              3569.06k
+       OS Memory           34408.00k
+       Timestamp           10/20/2026 07:31:35 AM
+       Step Count                        698  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     640
+       Page Swaps                        0
+       Voluntary Context Switches        71
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           2568
+       
+ 
+ 308        
+ 309        OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 319        

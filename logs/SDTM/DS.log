@@ -1,0 +1,369 @@
+ 
+ 1          OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 68         
+ 69         /*=========================================================
+ 70           Study : HTN101-301
+ 71           Domain: DS - Disposition
+ 72           Input : RAW.DISPOSITION
+ 73           Output: SDTM.DS
+ 74         =========================================================*/
+ 75         
+ 76         /* 1. Clean and Map Raw Data */
+ 77         data ds_stage;
+ 78             /* FIX 2: Lengths reduced to satisfy SD1082 */
+ 79             length STUDYID $12
+ 80                    DOMAIN   $2
+ 81                    SUBJID   $20
+ 82                    DSTERM   $50
+ 83                    DSDECOD  $50
+ 84                    DSCAT    $40
+ 85                    DSSTDTC  $10
+ 86                    EPOCH    $20;
+ 87         
+ 88             set raw.ds;
+ 89         
+ 90             STUDYID = "HTN101-301";
+ 91             DOMAIN  = "DS";
+ 92             SUBJID  = strip(SUBJECT);
+ 93         
+ 94             _raw_term = upcase(strip(DSTERM));
+ 95         
+ 96             /* Map to strict CDISC CT. DO NOT USE "DISCONTINUED" */
+ 97             select (_raw_term);
+ 98                 when ("COMPLETED")             DSDECOD = "COMPLETED";
+ 99                 when ("ADVERSE EVENT", "AE")   DSDECOD = "ADVERSE EVENT";
+ 100                when ("LOST TO FOLLOW-UP")     DSDECOD = "LOST TO FOLLOW-UP";
+ 101                when ("WITHDRAWAL OF CONSENT") DSDECOD = "WITHDRAWAL BY SUBJECT";
+ 102                when ("PROTOCOL VIOLATION")    DSDECOD = "PROTOCOL VIOLATION";
+ 103                otherwise                      DSDECOD = "PROTOCOL VIOLATION";
+ 104            end;
+ 105        
+ 106            DSSTDTC = strip(DSDTC);
+ 107            DSCAT = upcase(strip(DSCAT));
+ 108        
+ 109            DS_SRCSEQ = _N_;
+ 110        run;
+ 
+ NOTE: Variable EPOCH is uninitialized.
+ NOTE: There were 121 observations read from the data set RAW.DS.
+ NOTE: The data set WORK.DS_STAGE has 121 observations and 12 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              1086.50k
+       OS Memory           28844.00k
+       Timestamp           11/26/2026 02:55:31 PM
+       Step Count                        467  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     158
+       Page Swaps                        0
+       Voluntary Context Switches        20
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 111        
+ 112        /* 2. Collapse into exactly ONE terminal record per subject */
+ 113        proc sql;
+ 114            create table ds_collapsed as
+ 115            select SUBJID,
+ 116                   max(case when _raw_term = "COMPLETED" then 1 else 0 end) as is_completed,
+ 117                   /* Grab the actual reason */
+ 118                   max(case when _raw_term not in ("COMPLETED", "DISCONTINUED")
+ 119                            then _raw_term end) as reason_term,
+ 120                   min(DSSTDTC) as DSSTDTC,
+ 121                   min(DS_SRCSEQ) as DS_SRCSEQ
+ 122            from ds_stage
+ 123            group by SUBJID;
+ NOTE: A CASE expression has no ELSE clause. Cases not accounted for by the WHEN clauses will result in a missing value for the CASE expression.
+ NOTE: Table WORK.DS_COLLAPSED created, with 100 rows and 5 columns.
+ 
+ 124        quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.01 seconds
+       memory              7262.37k
+       OS Memory           33976.00k
+       Timestamp           11/26/2026 02:55:31 PM
+       Step Count                        468  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     345
+       Page Swaps                        0
+       Voluntary Context Switches        24
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 125        
+ 126        /* 3. Rebuild the clean terminal record */
+ 127        data ds_clean_terminal;
+ 128            set ds_collapsed;
+ 129            length STUDYID $12 DOMAIN $2 DSTERM $50 DSDECOD $50 DSCAT $40 EPOCH $20 DSSTDTC $10;
+ 130        
+ 131            STUDYID = "HTN101-301";
+ 132            DOMAIN  = "DS";
+ 133            DSCAT   = "DISPOSITION EVENT";
+ 134        
+ 135            if is_completed = 1 then do;
+ 136                DSTERM  = "COMPLETED";
+ 137                DSDECOD = "COMPLETED";
+ 138            end;
+ 139            else do;
+ 140                /* FIX 1: CT2005 - Both DSTERM and DSDECOD must be valid CT */
+ 141                if reason_term in ("AE", "ADVERSE EVENT") then do;
+ 142                    DSTERM = "ADVERSE EVENT";
+ 143                    DSDECOD = "ADVERSE EVENT";
+ 144                end;
+ 145                else if reason_term = "LOST TO FOLLOW-UP" then do;
+ 146                    DSTERM = "LOST TO FOLLOW-UP";
+ 147                    DSDECOD = "LOST TO FOLLOW-UP";
+ 148                end;
+ 149                else if reason_term = "WITHDRAWAL OF CONSENT" then do;
+ 150                    DSTERM = "WITHDRAWAL BY SUBJECT";
+ 151                    DSDECOD = "WITHDRAWAL BY SUBJECT";
+ 152                end;
+ 153                else do;
+ 154                    DSTERM = "PROTOCOL VIOLATION";
+ 155                    DSDECOD = "PROTOCOL VIOLATION";
+ 156                end;
+ 157                end;
+ 158        run;
+ 
+ NOTE: Variable EPOCH is uninitialized.
+ NOTE: There were 100 observations read from the data set WORK.DS_COLLAPSED.
+ NOTE: The data set WORK.DS_CLEAN_TERMINAL has 100 observations and 11 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1072.78k
+       OS Memory           29356.00k
+       Timestamp           11/26/2026 02:55:31 PM
+       Step Count                        469  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     109
+       Page Swaps                        0
+       Voluntary Context Switches        10
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 159        
+ 160        
+ 161        /* 4. Merge with DM to derive USUBJID and reference dates */
+ 162        proc sort data=ds_clean_terminal; by STUDYID SUBJID; run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DS_CLEAN_TERMINAL.
+ NOTE: The data set WORK.DS_CLEAN_TERMINAL has 100 observations and 11 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              938.31k
+       OS Memory           29356.00k
+       Timestamp           11/26/2026 02:55:31 PM
+       Step Count                        470  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     107
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 163        
+ 164        proc sort data=sdtm.dm
+ 165                  out=dm_ds(keep=STUDYID SUBJID USUBJID RFSTDTC RFXSTDTC RFXENDTC);
+ 166            by STUDYID SUBJID;
+ 167        run;
+ 
+ NOTE: There were 100 observations read from the data set SDTM.DM.
+ NOTE: The data set WORK.DM_DS has 100 observations and 6 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1212.23k
+       OS Memory           29616.00k
+       Timestamp           11/26/2026 02:55:31 PM
+       Step Count                        471  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     145
+       Page Swaps                        0
+       Voluntary Context Switches        22
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 168        
+ 169        data ds_dm;
+ 170            merge ds_clean_terminal(in=a)
+ 171                  dm_ds(in=b);
+ 172            by STUDYID SUBJID;
+ 173            if a;
+ 174        
+ 175            RFSTDT  = input(substr(strip(RFSTDTC),1,10), yymmdd10.);
+ 176            RFXSTDT = input(substr(strip(RFXSTDTC),1,10), yymmdd10.);
+ 177            RFXENDT = input(substr(strip(RFXENDTC),1,10), yymmdd10.);
+ 178            DSSTDT  = input(substr(strip(DSSTDTC),1,10), yymmdd10.);
+ 179        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DS_CLEAN_TERMINAL.
+ NOTE: There were 100 observations read from the data set WORK.DM_DS.
+ NOTE: The data set WORK.DS_DM has 100 observations and 19 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1552.46k
+       OS Memory           29616.00k
+       Timestamp           11/26/2026 02:55:31 PM
+       Step Count                        472  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     137
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 180        
+ 181        /* 5. Derive DSSTDY and EPOCH */
+ 182        data ds_derive;
+ 183            set ds_dm;
+ 184        
+ 185            if not missing(DSSTDT) and not missing(RFSTDT) then do;
+ 186                if DSSTDT >= RFSTDT then DSSTDY = DSSTDT - RFSTDT + 1;
+ 187                else DSSTDY = DSSTDT - RFSTDT;
+ 188            end;
+ 189        
+ 190            if not missing(DSSTDT) then do;
+ 191                if not missing(RFXSTDT) and DSSTDT < RFXSTDT then
+ 192                    EPOCH = "SCREENING";
+ 193                else if not missing(RFXSTDT) and not missing(RFXENDT) and DSSTDT <= RFXENDT then
+ 194                    EPOCH = "TREATMENT";
+ 195                else if not missing(RFXENDT) and DSSTDT > RFXENDT then
+ 196                    EPOCH = "FOLLOW-UP";
+ 197            end;
+ 198        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DS_DM.
+ NOTE: The data set WORK.DS_DERIVE has 100 observations and 20 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1082.23k
+       OS Memory           29356.00k
+       Timestamp           11/26/2026 02:55:31 PM
+       Step Count                        473  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     103
+       Page Swaps                        0
+       Voluntary Context Switches        12
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 199        
+ 200        /* 6. Assign DSSEQ */
+ 201        proc sort data=ds_derive out=ds_sorted; by STUDYID USUBJID DSSTDT DS_SRCSEQ; run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DS_DERIVE.
+ NOTE: The data set WORK.DS_SORTED has 100 observations and 20 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1212.00k
+       OS Memory           29616.00k
+       Timestamp           11/26/2026 02:55:31 PM
+       Step Count                        474  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     138
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           280
+       
+ 
+ 202        
+ 203        data ds_seq;
+ 204            set ds_sorted;
+ 205            by STUDYID USUBJID;
+ 206            retain DSSEQ;
+ 207            if first.USUBJID then DSSEQ=1;
+ 208            else DSSEQ+1;
+ 209        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DS_SORTED.
+ NOTE: The data set WORK.DS_SEQ has 100 observations and 21 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1151.73k
+       OS Memory           29356.00k
+       Timestamp           11/26/2026 02:55:31 PM
+       Step Count                        475  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     102
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 210        
+ 211        /* 7. Final Dataset */
+ 212        data sdtm.ds (label="Disposition");
+ 213            retain STUDYID DOMAIN USUBJID DSSEQ DSTERM DSDECOD DSCAT EPOCH DSSTDTC DSSTDY ;
+ 214            set ds_seq;
+ 215            label
+ 216                STUDYID  = "Study Identifier"
+ 217                DOMAIN   = "Domain Abbreviation"
+ 218                USUBJID  = "Unique Subject Identifier"
+ 219                DSSEQ    = "Sequence Number"
+ 220                DSTERM   = "Reported Term for the Disposition Event"
+ 221                DSDECOD  = "Standardized Disposition Term"
+ 222                DSCAT    = "Category for Disposition Event"
+ 223                EPOCH    = "Epoch"
+ 224                DSSTDTC  = "Start Date/Time of Disposition Event"
+ 225                DSSTDY   = "Study Day of Start of Disposition Event";
+ 226        
+ 227            keep STUDYID DOMAIN USUBJID DSSEQ DSTERM DSDECOD DSCAT EPOCH DSSTDTC DSSTDY;
+ 228        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DS_SEQ.
+ NOTE: The data set SDTM.DS has 100 observations and 10 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1072.39k
+       OS Memory           29356.00k
+       Timestamp           11/26/2026 02:55:31 PM
+       Step Count                        476  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     107
+       Page Swaps                        0
+       Voluntary Context Switches        39
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 229        
+ 230        OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 240        

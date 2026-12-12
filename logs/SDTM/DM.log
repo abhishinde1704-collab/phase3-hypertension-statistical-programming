@@ -1,0 +1,353 @@
+ 
+ 1          OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 68         
+ 69         /*==========================================================
+ 70         Program: Dm.sas
+ 71         Domain : Demographics (DM)
+ 72         Study  : HTN101-301
+ 73         ==========================================================*/
+ 74         
+ 75         data DM1;
+ 76         length STUDYID $12. DOMAIN $2. USUBJID $20. SUBJID $10. SITEID $10.
+ 77                BRTHDTC $10. AGEU $6. SEX $1. RACE $40. ETHNIC $40. ;
+ 78         set raw.demographics;
+ 79         
+ 80         /* VARIABLES FROM RAW DM DATASET */
+ 81           STUDYID = "&STUDYID";
+ 82           DOMAIN  = "DM";
+ 83           SUBJID  = SUBJECT;
+ 84           USUBJID = catx("-",STUDYID,SITEID,SUBJID);
+ 85           BRTHDTC = PUT(BIRTH_DATE,IS8601DA.);
+ 86           AGEU    = "YEARS";
+ 87           SEX     = Upcase(Substr(Gender,1,1));
+ 88           ETHNIC  = ETHNICITY;
+ 89         
+ 90         /* RACE */
+ 91           if index(RACE,"/") then
+ 92              RACE="MULTIPLE";
+ 93           Else
+ 94             RACE=UPCASE(RACE);
+ 95         
+ 96           if missing(RACE) or RACE = "" then
+ 97             RACE = "OTHER";
+ 98         run;
+ 
+ NOTE: There were 100 observations read from the data set RAW.DEMOGRAPHICS.
+ NOTE: The data set WORK.DM1 has 100 observations and 16 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1095.34k
+       OS Memory           31336.00k
+       Timestamp           10/20/2026 07:31:22 AM
+       Step Count                        679  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     116
+       Page Swaps                        0
+       Voluntary Context Switches        21
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 99         
+ 100        
+ 101        /* Sorting the Data to get the data in Ascending Sequence */
+ 102        proc sort data=raw.ex out=EX1;
+ 103        by SUBJECT DOSE_DTM;
+ 104        run;
+ 
+ NOTE: There were 231 observations read from the data set RAW.EX.
+ NOTE: The data set WORK.EX1 has 231 observations and 5 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1193.65k
+       OS Memory           31596.00k
+       Timestamp           10/20/2026 07:31:22 AM
+       Step Count                        680  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     145
+       Page Swaps                        0
+       Voluntary Context Switches        19
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           280
+       
+ 
+ 105        
+ 106        /* First & Last exposure of Treatment */
+ 107        data EX2;
+ 108        set EX1;
+ 109        by SUBJECT;
+ 110        length RFSTDTC $19. RFXSTDTC $19. RFENDTC $19. RFXENDTC $19.
+ 111               ACTARM $20. ACTARMCD $8.;
+ 112        retain RFSTDTC RFXSTDTC ACTARM ACTARMCD;
+ 113        SUBJID = SUBJECT;
+ 114        
+ 115        /* First Exposure */
+ 116        if first.SUBJECT then do;
+ 117        
+ 118           RFSTDTC =DOSE_DTM;
+ 119           RFXSTDTC = RFSTDTC;
+ 120        
+ 121        /* Actual Treatment based on first exposure */
+ 122          select(upcase(strip(TREATMENT)));
+ 123        
+ 124           when("HTN-101")do;
+ 125             ACTARMCD="HTN101";
+ 126             ACTARM  ="HTN-101 50 mg";
+ 127           end;
+ 128        
+ 129           when("PLACEBO")do;
+ 130             ACTARMCD="PBO";
+ 131             ACTARM  ="Placebo";
+ 132           end;
+ 133        
+ 134           otherwise do;
+ 135              ACTARMCD = "";
+ 136              ACTARM   = "";
+ 137           end;
+ 138          end;
+ 139        end;
+ 140        
+ 141        /* Last Exposure */
+ 142        IF last.SUBJECT then do;
+ 143        
+ 144           RFENDTC=DOSE_DTM;
+ 145           RFXENDTC=RFENDTC;
+ 146           output;
+ 147        end;
+ 148        
+ 149        keep SUBJID RFSTDTC RFXSTDTC RFENDTC RFXENDTC ACTARM ACTARMCD;
+ 150        run;
+ 
+ NOTE: There were 231 observations read from the data set WORK.EX1.
+ NOTE: The data set WORK.EX2 has 100 observations and 7 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              1265.75k
+       OS Memory           31336.00k
+       Timestamp           10/20/2026 07:31:22 AM
+       Step Count                        681  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     119
+       Page Swaps                        0
+       Voluntary Context Switches        9
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 151        
+ 152        /* ARM & ARMCD */
+ 153        data RNDM;
+ 154        set raw.randomization;
+ 155        length SUBJID $10. ARM $20. ARMCD $8.;
+ 156        SUBJID=SUBJECT;
+ 157        
+ 158        select(upcase(strip(RAND_GROUP)));
+ 159        
+ 160         when("HTN-101")do;
+ 161             ARMCD="HTN101";
+ 162             ARM  ="HTN-101 50 mg";
+ 163         end;
+ 164        
+ 165         when("PLACEBO")do;
+ 166             ARMCD="PBO";
+ 167             ARM  ="Placebo";
+ 168         end;
+ 169        
+ 170         otherwise do;
+ 171              ARMCD = "";
+ 172              ARM   = "";
+ 173         end;
+ 174        end;
+ 175        
+ 176        keep SUBJID ARM ARMCD;
+ 177        run;
+ 
+ NOTE: There were 100 observations read from the data set RAW.RANDOMIZATION.
+ NOTE: The data set WORK.RNDM has 100 observations and 3 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1069.00k
+       OS Memory           31336.00k
+       Timestamp           10/20/2026 07:31:22 AM
+       Step Count                        682  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     129
+       Page Swaps                        0
+       Voluntary Context Switches        20
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 178        
+ 179        /* Sorting the Datasets */
+ 180        proc sort data=DM1;
+ 181            by SUBJID;
+ 182        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DM1.
+ NOTE: The data set WORK.DM1 has 100 observations and 16 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              930.21k
+       OS Memory           31336.00k
+       Timestamp           10/20/2026 07:31:22 AM
+       Step Count                        683  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     108
+       Page Swaps                        0
+       Voluntary Context Switches        11
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 183        
+ 184        proc sort data=EX2;
+ 185            by SUBJID;
+ 186        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.EX2.
+ NOTE: The data set WORK.EX2 has 100 observations and 7 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.01 seconds
+       memory              1036.65k
+       OS Memory           31336.00k
+       Timestamp           10/20/2026 07:31:22 AM
+       Step Count                        684  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     111
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 187        
+ 188        proc sort data=RNDM;
+ 189            by SUBJID;
+ 190        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.RNDM.
+ NOTE: The data set WORK.RNDM has 100 observations and 3 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              932.53k
+       OS Memory           31336.00k
+       Timestamp           10/20/2026 07:31:22 AM
+       Step Count                        685  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     112
+       Page Swaps                        0
+       Voluntary Context Switches        10
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 191        
+ 192        
+ 193        /* Merging Raw DATASETS */
+ 194        data final;
+ 195        merge DM1 EX2 RNDM;
+ 196        by SUBJID;
+ 197        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DM1.
+ NOTE: There were 100 observations read from the data set WORK.EX2.
+ NOTE: There were 100 observations read from the data set WORK.RNDM.
+ NOTE: The data set WORK.FINAL has 100 observations and 24 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1777.84k
+       OS Memory           31856.00k
+       Timestamp           10/20/2026 07:31:22 AM
+       Step Count                        686  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     183
+       Page Swaps                        0
+       Voluntary Context Switches        10
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 198        
+ 199        /* Creating the final dataset */
+ 200        data SDTM.DM  (label="Demographics");
+ 201        
+ 202        retain STUDYID DOMAIN USUBJID SUBJID RFSTDTC RFENDTC RFXSTDTC
+ 203               RFXENDTC SITEID BRTHDTC AGE AGEU SEX RACE ETHNIC COUNTRY
+ 204               ARMCD ARM ACTARMCD ACTARM;
+ 205        
+ 206               set final;
+ 207        
+ 208        label STUDYID  = "Study Identifier"
+ 209          DOMAIN   = "Domain Abbreviation"
+ 210          USUBJID  = "Unique Subject Identifier"
+ 211          SUBJID   = "Subject Identifier for the Study"
+ 212          RFSTDTC  = "Subject Reference Start Date/Time"
+ 213          RFENDTC  = "Subject Reference End Date/Time"
+ 214          RFXSTDTC = "Date/Time of First Study Treatment"
+ 215          RFXENDTC = "Date/Time of Last Study Treatment"
+ 216          SITEID   = "Study Site Identifier"
+ 217          BRTHDTC  = "Date/Time of Birth"
+ 218          AGE      = "Age"
+ 219          AGEU     = "Age Units"
+ 220          SEX      = "Sex"
+ 221          RACE     = "Race"
+ 222          ETHNIC   = "Ethnicity"
+ 223          COUNTRY  = "Country"
+ 224          ARMCD    = "Planned Arm Code"
+ 225          ARM      = "Description of Planned Arm"
+ 226          ACTARMCD = "Actual Arm Code"
+ 227          ACTARM   = "Description of Actual Arm";
+ 228        
+ 229        keep  STUDYID DOMAIN USUBJID SUBJID RFSTDTC RFENDTC RFXSTDTC
+ 230              RFXENDTC SITEID BRTHDTC AGE AGEU SEX RACE ETHNIC COUNTRY
+ 231              ARMCD ARM ACTARMCD ACTARM;
+ 232        
+ 233        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.FINAL.
+ NOTE: The data set SDTM.DM has 100 observations and 20 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1088.25k
+       OS Memory           31336.00k
+       Timestamp           10/20/2026 07:31:22 AM
+       Step Count                        687  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     114
+       Page Swaps                        0
+       Voluntary Context Switches        33
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 234        
+ 235        OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 245        
