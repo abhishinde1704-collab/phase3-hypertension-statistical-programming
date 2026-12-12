@@ -20,7 +20,7 @@ The project demonstrates the implementation of CDISC standards, clinical data tr
 | Validation | Pinnacle 21 Community |
 | Development Tools | SAS Studio, VS Code, RStudio |
 | Version Control | Git & GitHub |
-| Data Management | CSV, SAS Datasets, XPT, Excel |
+| Data Management | CSV, SAS Datasets, XPT, Excel, Word |
 
 ---
 
@@ -42,26 +42,33 @@ phase3-hypertension-statistical-programming/
 │
 ├── programs/
 │   ├── r/
-│   │   └── raw_data_generation/
+│   │   └── raw_data_generation
 │   │
 │   ├──qc/
+│   │  ├── sdtm/
+│   │  └── adam/
 │   │
 │   ├──tlf/
 │   │
 │   └── sas/
-│       ├── admin/
 │       ├── sdtm/
 │       └── adam/
+│ 
+├── Logs/
+│   ├── sdtm/
+│   ├── adam/
+│   └── TLFs/
 │       
-│
 ├── validation/
 │   ├── adam_QC_Logs/
 │   ├── sdtm_QC_Logs/
 │   └── reports/
 │
 ├── output/
-│   ├── tlfs/
-│   └── define/
+│   ├── tables/
+│   ├── listings/
+│   ├── figures/
+│   └── define-xml
 │
 └── README.md
 ```
@@ -113,8 +120,9 @@ Implemented SDTM variables, controlled terminology, domain structures, and relev
 | Output | Description | Status |
 |---|---|---|
 | Table 14.1.1 | Subject Disposition | Completed |
-| Table 14.2.1 | Demographic and Baseline Characteristics | In Progress |
+| Table 14.2.1 | Demographic and Baseline Characteristics | Completed |
 | Demographics Listing | Subject-Level Demographics Listing | Completed |
+│ Mean SBP Figure │ Mean (SE) Systolic Blood Pressure by Visit and Treatment Group │ Completed |
 
 Generated clinical outputs using SAS procedures, including PROC REPORT and supporting statistical procedures.
 
@@ -122,6 +130,14 @@ Generated clinical outputs using SAS procedures, including PROC REPORT and suppo
 
 Completed independent QC programming for:
 
+ **SDTM:** 
+- **DM:** Demographics 
+- **AE:** Adverse Events
+- **EX:** Exposure
+- **LB:** Laboratory
+- **VS:** Vital Signs
+
+ **ADaM:**
 - **ADSL:** Subject-level analysis dataset validation.
 - **ADAE:** Adverse event analysis dataset validation.
 
@@ -129,7 +145,7 @@ Performed dataset comparisons and checked derivations, variable attributes, obse
 
 ### 6. Pinnacle 21 Validation
 
-- Executed Pinnacle 21 Community validation for ADaM datasets.
+- Executed Pinnacle 21 Community validation for SDTM and ADaM datasets.
 - Generated and reviewed validation reports.
 - Evaluated CDISC conformance findings and metadata-related issues.
 - Reviewed dataset structure, variable attributes, and standard compliance.
@@ -149,9 +165,15 @@ Performed dataset comparisons and checked derivations, variable attributes, obse
 | Table 14.1.1 | Completed |
 | Table 14.2.1 | Completed |
 | Demographics Listing | Completed |
+│ Mean SBP │ Figure │ Complted │ 
+| Independent QC – DM | Completed |
+| Independent QC – AE | Completed |
+| Independent QC – EX | Completed |
+| Independent QC – LB | Completed |
+| Independent QC – VS | Completed |
 | Independent QC – ADSL | Completed |
 | Independent QC – ADAE | Completed |
-| Pinnacle 21 ADaM Validation | Completed |
+| Pinnacle 21 SDTM and ADaM Validation | Completed |
 | Define-XML | In Progress |
 
 ---
@@ -174,7 +196,6 @@ programs/r/01_generate_raw_data.R
 
 ```text
 programs/sas/admin/00_setup.sas
-programs/sas/admin/01_import_raw.sas
 ```
 
 4. Execute the SDTM domain programs.
@@ -186,8 +207,6 @@ programs/sas/admin/01_import_raw.sas
 7. Execute the TLF programs to generate tables and listings.
 
 8. Run Pinnacle 21 Community to review dataset compliance.
-
-**Note:** Update the project paths in the setup program according to your local environment before execution.
 
 ---
 

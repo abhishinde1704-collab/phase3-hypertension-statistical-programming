@@ -1,0 +1,408 @@
+ 
+ 1          OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ NOTE: ODS statements in the SAS Studio environment may disable some output features.
+ 69         
+ 70         /*==========================================================
+ 71           Program : t_14_1_1.sas
+ 72           Study   : HTN101-301
+ 73           Purpose : Table 14.1.1-Subject Disposition
+ 74           Input   : ADAM.ADSL
+ 75           Output  : RTF / PDF
+ 76         ==========================================================*/
+ 77         
+ 78         
+ 79         /* STEP 1: PREPARE ADSL DATASET */
+ 80         data adsl1;
+ 81             set adam.adsl;
+ 82             length ARMN 8;
+ 83         
+ 84             if upcase(strip(TRT01P)) = "PLACEBO" then ARMN=1;
+ 85             else if index(upcase(strip(TRT01P)),"HTN-101") > 0
+ 86                 then ARMN=2;
+ 87             else delete;
+ 88         run;
+ 
+ NOTE: There were 100 observations read from the data set ADAM.ADSL.
+ NOTE: The data set WORK.ADSL1 has 100 observations and 34 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1155.31k
+       OS Memory           27308.00k
+       Timestamp           12/12/2026 03:56:22 PM
+       Step Count                        428  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     121
+       Page Swaps                        0
+       Voluntary Context Switches        22
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 89         
+ 90         /* STEP 2: CHECK RANDOMIZED SUBJECTS */
+ 91         proc sql noprint;
+ 92             select ARM,
+ 93                 count(distinct USUBJID) as N
+ 94             from adsl1
+ 95             group by ARM;
+ 96         quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              5723.81k
+       OS Memory           32172.00k
+       Timestamp           12/12/2026 03:56:22 PM
+       Step Count                        429  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     87
+       Page Swaps                        0
+       Voluntary Context Switches        0
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           16
+       
+ 
+ 97         
+ 98         /* STEP 3: CALCULATE SUBJECT DISPOSITION COUNTS */
+ 99         proc sql;
+ 100            create table summary as
+ 101        
+ 102            /* Treatment Group Summary */
+ 103            select ARMN as ARM,
+ 104        
+ 105                count(distinct USUBJID) as RANDOMIZED,
+ 106        
+ 107                sum(upcase(strip(SAFFL))="Y") as SAFETY,
+ 108        
+ 109                sum(upcase(strip(ITTFL))="Y") as ITT,
+ 110        
+ 111                sum(upcase(strip(PPROTFL))="Y") as PP,
+ 112        
+ 113                sum(upcase(strip(EOSSTT))="COMPLETED") as COMPLETED,
+ 114        
+ 115                sum(upcase(strip(EOSSTT))="DISCONTINUED") as DISCONTINUED,
+ 116        
+ 117                sum(index(upcase(strip(DCSREAS)),"ADVERSE EVENT") > 0) as AE,
+ 118        
+ 119                sum(index(upcase(strip(DCSREAS)),"LACK OF EFFICACY") > 0) as LACK_EFFICACY,
+ 120        
+ 121                sum(index(upcase(strip(DCSREAS)),"WITHDRAWAL BY SUBJECT") > 0) as WITHDRAWAL,
+ 122        
+ 123                sum(index(upcase(strip(DCSREAS)),"LOST TO FOLLOW") > 0) as LOST_FOLLOWUP,
+ 124        
+ 125                sum(index(upcase(strip(DCSREAS)),"PROTOCOL DEVIATION") > 0) as PROTOCOL_DEVIATION,
+ 126        
+ 127                sum(index(upcase(strip(DCSREAS)),"PHYSICIAN DECISION") > 0) as PHYSICIAN_DECISION
+ 128        
+ 129            from adsl1
+ 130            group by ARMN
+ 131            union all
+ 132        
+ 133            /* Overall Total */
+ 134            select 3 as ARM,
+ 135        
+ 136                count(distinct USUBJID) as RANDOMIZED,
+ 137        
+ 138                sum(upcase(strip(SAFFL))="Y") as SAFETY,
+ 139        
+ 140                sum(upcase(strip(ITTFL))="Y") as ITT,
+ 141        
+ 142                sum(upcase(strip(PPROTFL))="Y") as PP,
+ 143        
+ 144                sum(upcase(strip(EOSSTT))="COMPLETED") as COMPLETED,
+ 145        
+ 146                sum(upcase(strip(EOSSTT))="DISCONTINUED") as DISCONTINUED,
+ 147        
+ 148                sum(index(upcase(strip(DCSREAS)),"ADVERSE EVENT") > 0) as AE,
+ 149        
+ 150                sum(index(upcase(strip(DCSREAS)),"LACK OF EFFICACY") > 0) as LACK_EFFICACY,
+ 151        
+ 152                sum(index(upcase(strip(DCSREAS)),"WITHDRAWAL BY SUBJECT") > 0) as WITHDRAWAL,
+ 153        
+ 154                sum(index(upcase(strip(DCSREAS)),"LOST TO FOLLOW") > 0) as LOST_FOLLOWUP,
+ 155        
+ 156                sum(index(upcase(strip(DCSREAS)),"PROTOCOL DEVIATION") > 0) as PROTOCOL_DEVIATION,
+ 157        
+ 158                sum(index(upcase(strip(DCSREAS)),"PHYSICIAN DECISION") > 0) as PHYSICIAN_DECISION
+ 159        
+ 160            from adsl1;
+ NOTE: Table WORK.SUMMARY created, with 3 rows and 13 columns.
+ 
+ 161        quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              12649.50k
+       OS Memory           37048.00k
+       Timestamp           12/12/2026 03:56:22 PM
+       Step Count                        430  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     434
+       Page Swaps                        0
+       Voluntary Context Switches        25
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           280
+       
+ 
+ 162        
+ 163        
+ 164        /* STEP 4: CONVERT SUMMARY INTO TABLE ROWS */
+ 165        
+ 166        data table1;
+ 167            set summary;
+ 168            length PARAM $40 CELL $30;
+ 169        
+ 170            array COUNTS[12]
+ 171                RANDOMIZED
+ 172                SAFETY
+ 173                ITT
+ 174                PP
+ 175                COMPLETED
+ 176                DISCONTINUED
+ 177                AE
+ 178                LACK_EFFICACY
+ 179                WITHDRAWAL
+ 180                LOST_FOLLOWUP
+ 181                PROTOCOL_DEVIATION
+ 182                PHYSICIAN_DECISION;
+ 183            do ORD=1 to 12;
+ 184                N=COUNTS[ORD];
+ 185        
+ 186                /* Calculate percentage */
+ 187                if RANDOMIZED > 0 then
+ 188                    PCT=(N/RANDOMIZED)*100;
+ 189                else PCT=0;
+ 190        
+ 191                select(ORD);
+ 192        
+ 193                    when(1) PARAM="Randomized";
+ 194        
+ 195                    when(2) PARAM="Safety Population";
+ 196        
+ 197                    when(3) PARAM="Intent-to-Treat Population";
+ 198        
+ 199                    when(4) PARAM="Per-Protocol Population";
+ 200        
+ 201                    when(5) PARAM="Completed Study";
+ 202        
+ 203                    when(6) PARAM="Discontinued Study";
+ 204        
+ 205                    when(7) PARAM="Adverse Event";
+ 206        
+ 207                    when(8) PARAM="Lack of Efficacy";
+ 208        
+ 209                    when(9) PARAM="Withdrawal by Subject";
+ 210        
+ 211                    when(10) PARAM="Lost to Follow-up";
+ 212        
+ 213                    when(11) PARAM="Protocol Deviation";
+ 214        
+ 215                    when(12) PARAM="Physician Decision";
+ 216        
+ 217                    otherwise;
+ 218                end;
+ 219        
+ 220                /* Count and percentage display */
+ 221                CELL=catx(" ",strip(put(N,8.)),
+ 222                    cats("(",strip(put(PCT,5.1)),"%)"));
+ 223        
+ 224                output;
+ 225            end;
+ 226        
+ 227            keep ARM ORD PARAM CELL;
+ 228        run;
+ 
+ NOTE: There were 3 observations read from the data set WORK.SUMMARY.
+ NOTE: The data set WORK.TABLE1 has 36 observations and 4 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1127.70k
+       OS Memory           28076.00k
+       Timestamp           12/12/2026 03:56:22 PM
+       Step Count                        431  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     118
+       Page Swaps                        0
+       Voluntary Context Switches        10
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 229        
+ 230        /* STEP 5: TRANSPOSE TREATMENT GROUPS */
+ 231        proc sort data=table1;
+ 232            by ORD PARAM;
+ 233        run;
+ 
+ NOTE: There were 36 observations read from the data set WORK.TABLE1.
+ NOTE: The data set WORK.TABLE1 has 36 observations and 4 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.01 seconds
+       memory              920.92k
+       OS Memory           28076.00k
+       Timestamp           12/12/2026 03:56:22 PM
+       Step Count                        432  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     113
+       Page Swaps                        0
+       Voluntary Context Switches        14
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 234        
+ 235        proc transpose data=table1
+ 236                       out=table_final(drop=_NAME_)
+ 237                       prefix=TRT_;
+ 238            by ORD PARAM;
+ 239            id ARM;
+ 240            var CELL;
+ 241        run;
+ 
+ NOTE: There were 36 observations read from the data set WORK.TABLE1.
+ NOTE: The data set WORK.TABLE_FINAL has 12 observations and 5 variables.
+ NOTE: PROCEDURE TRANSPOSE used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              2815.71k
+       OS Memory           30128.00k
+       Timestamp           12/12/2026 03:56:22 PM
+       Step Count                        433  Switch Count  4
+       Page Faults                       0
+       Page Reclaims                     180
+       Page Swaps                        0
+       Voluntary Context Switches        26
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           528
+       
+ 
+ 242        
+ 243        /* STEP 6: APPLY TREATMENT LABELS */
+ 244        data table_final;
+ 245            set table_final;
+ 246            rename
+ 247                TRT_1 = PLACEBO
+ 248                TRT_2 = HTN101
+ 249                TRT_3 = TOTAL;
+ 250        run;
+ 
+ NOTE: There were 12 observations read from the data set WORK.TABLE_FINAL.
+ NOTE: The data set WORK.TABLE_FINAL has 12 observations and 5 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1051.95k
+       OS Memory           28076.00k
+       Timestamp           12/12/2026 03:56:22 PM
+       Step Count                        434  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     112
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 251        
+ 252        /* STEP 7: GENERATE RTF REPORT */
+ 253        ods listing close;
+ 254        
+ 255        ods rtf file="&TABLEDIR/Subject_Disposition_Table(14.1.1).rtf"
+ 256            style=journal
+ 257            startpage=no;
+ NOTE: Writing RTF Body file: /home/u64305129/Project/HTN101/output/tables/Subject_Disposition_Table(14.1.1).rtf
+ 258        
+ 259        /* Titles */
+ 260        title1 j=c font="Times New Roman" height=12pt bold "Table 14.1.1";
+ 261        
+ 262        title2 j=c font="Times New Roman" height=14pt bold "Subject Disposition";
+ 263        
+ 264        title3 j=c font="Times New Roman" height=10pt italic "Population: All Randomized Subjects";
+ 265        
+ 266        
+ 267        proc report data=table_final nowd
+ 268            split="|"
+ 269        
+ 270            style(report)=[frame=box rules=all cellspacing=0 cellpadding=4 width=100%]
+ 271        
+ 272            style(header)=[background=cx203864 foreground=white font_weight=bold just=center];
+ 273        
+ 274            columns ORD PARAM PLACEBO HTN101 TOTAL;
+ 275        
+ 276            define ORD / order noprint;
+ 277        
+ 278            define PARAM / display " "
+ 279                style(column)=[cellwidth=3.5in just=left];
+ 280        
+ 281            define PLACEBO / display "Placebo (N=25)"
+ 282                style(column)=[just=center];
+ 283        
+ 284            define HTN101 / display "HTN-101 50 mg (N=25)"
+ 285                style(column)=[just=center];
+ 286        
+ 287            define TOTAL / display "Total (N=50)"
+ 288                style(column)=[just=center];
+ 289        
+ 290            compute PARAM;
+ 291        
+ 292                if ORD in (1,5,6) then call define(_COL_,"style","style=[font_weight=bold]");
+ 293        
+ 294                if ORD >= 7 then call define(_COL_,"style","style=[leftmargin=15pt]");
+ 295        
+ 296            endcomp;
+ 297        
+ 298                /* Source and notes */
+ 299            compute after;
+ 300                line " ";
+ 301                line "Percentages are based on the number of Randomized subjects within each treatment group.";
+ 302                line "Source: ADSL (DCSREAS, EOSSTT). Program: t_14_1_1.sas.";
+ 303            endcomp;
+ 304        run;
+ 
+ NOTE: There were 12 observations read from the data set WORK.TABLE_FINAL.
+ NOTE: PROCEDURE REPORT used (Total process time):
+       real time           0.03 seconds
+       user cpu time       0.03 seconds
+       system cpu time     0.01 seconds
+       memory              8251.17k
+       OS Memory           34236.00k
+       Timestamp           12/12/2026 03:56:22 PM
+       Step Count                        435  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     1689
+       Page Swaps                        0
+       Voluntary Context Switches        19
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           16
+       
+ 
+ 305        
+ 306        title;
+ 307        
+ 308        ods rtf close;
+ 309        
+ 310        ods listing;
+ 311        title;
+ 312        footnote;
+ 313        
+ 314        
+ 315        
+ 316        OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 326        

@@ -1,0 +1,223 @@
+ 
+ 1          OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ NOTE: ODS statements in the SAS Studio environment may disable some output features.
+ 69         
+ 70         /*==========================================================
+ 71           Study       : HTN101-301
+ 72           Program     : L_14_02_01.SAS
+ 73           Purpose     : Subject Demographics Listing
+ 74           Input       : ADSL
+ 75           Output      : Demographics Listing (RTF)
+ 76         ==========================================================*/
+ 77         
+ 78         /*----------------------------------------------------------
+ 79           1. Sort ADSL Dataset
+ 80         ----------------------------------------------------------*/
+ 81         proc sort data=adam.adsl
+ 82                   out=work.adsl_demo;
+ 83             by TRT01A SITEID USUBJID;
+ 84         run;
+ 
+ NOTE: There were 100 observations read from the data set ADAM.ADSL.
+ NOTE: The data set WORK.ADSL_DEMO has 100 observations and 33 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1238.92k
+       OS Memory           27056.00k
+       Timestamp           12/12/2026 03:56:38 PM
+       Step Count                        441  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     160
+       Page Swaps                        0
+       Voluntary Context Switches        20
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 85         
+ 86         
+ 87         /*----------------------------------------------------------
+ 88           2. Prepare Demographics Listing Dataset
+ 89         ----------------------------------------------------------*/
+ 90         data work.demo_listing;
+ 91             set work.adsl_demo;
+ 92         
+ 93             length AGE_DISPLAY $10;
+ 94         
+ 95             /* Display age */
+ 96         
+ 97             if not missing(AGE) then
+ 98                 AGE_DISPLAY = strip(put(AGE, 3.));
+ 99             else
+ 100                AGE_DISPLAY = "Missing";
+ 101        
+ 102            label
+ 103                USUBJID     = "Subject ID"
+ 104                SITEID      = "Site ID"
+ 105                TRT01A      = "Treatment"
+ 106                AGE_DISPLAY = "Age (Years)"
+ 107                SEX         = "Sex"
+ 108                RACE        = "Race"
+ 109                ETHNIC      = "Ethnicity";
+ 110        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.ADSL_DEMO.
+ NOTE: The data set WORK.DEMO_LISTING has 100 observations and 34 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              1151.21k
+       OS Memory           26796.00k
+       Timestamp           12/12/2026 03:56:38 PM
+       Step Count                        442  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     114
+       Page Swaps                        0
+       Voluntary Context Switches        12
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 111        
+ 112        /*----------------------------------------------------------
+ 113          3. Generate Demographics Listing
+ 114        ----------------------------------------------------------*/
+ 115        options nodate nonumber orientation=landscape missing=" ";
+ 116        
+ 117        ods listing close;
+ 118        
+ 119        ods rtf file="&LISTDIR/Subject_Demographics_Listing(l_14_2_1).rtf"
+ 120            style=Journal
+ 121            startpage=yes;
+ NOTE: Writing RTF Body file: /home/u64305129/Project/HTN101/output/listings/Subject_Demographics_Listing(l_14_2_1).rtf
+ 122        
+ 123        title1 "HTN101-301";
+ 124        title2 "Phase III Hypertension Study";
+ 125        title3 "Subject Demographics Listing";
+ 126        
+ 127        proc report data=work.demo_listing
+ 128                    nowd headline headskip
+ 129                    split="|";
+ 130        
+ 131            columns
+ 132                USUBJID
+ 133                SITEID
+ 134                TRT01A
+ 135                AGE_DISPLAY
+ 136                SEX
+ 137                RACE
+ 138                ETHNIC;
+ 139        
+ 140            define USUBJID /
+ 141                display "Subject ID"
+ 142                style(column)=[cellwidth=1.7in];
+ 143        
+ 144            define SITEID /
+ 145                display "Site ID"
+ 146                style(column)=[cellwidth=0.8in];
+ 147        
+ 148            define TRT01A /
+ 149                display "Treatment"
+ 150                style(column)=[cellwidth=1.5in];
+ 151        
+ 152            define AGE_DISPLAY /
+ 153                display "Age|(Years)"
+ 154                style(column)=[cellwidth=0.8in];
+ 155        
+ 156            define SEX /
+ 157                display "Sex"
+ 158                style(column)=[cellwidth=0.7in];
+ 159        
+ 160            define RACE /
+ 161                display "Race"
+ 162                style(column)=[cellwidth=1.5in];
+ 163        
+ 164            define ETHNIC /
+ 165                display "Ethnicity"
+ 166                style(column)=[cellwidth=1.5in];
+ 167        
+ 168        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DEMO_LISTING.
+ NOTE: PROCEDURE REPORT used (Total process time):
+       real time           0.11 seconds
+       user cpu time       0.12 seconds
+       system cpu time     0.01 seconds
+       memory              8788.42k
+       OS Memory           34236.00k
+       Timestamp           12/12/2026 03:56:38 PM
+       Step Count                        443  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     1748
+       Page Swaps                        0
+       Voluntary Context Switches        11
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           64
+       
+ 
+ 169        
+ 170        title;
+ 171        
+ 172        ods rtf close;
+ 173        ods listing;
+ 174        
+ 175        
+ 176        /*----------------------------------------------------------
+ 177          4. Validation
+ 178        ----------------------------------------------------------*/
+ 179        
+ 180        proc freq data=work.demo_listing;
+ 181            tables TRT01A SEX RACE ETHNIC / missing;
+ 182        run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.DEMO_LISTING.
+ NOTE: The PROCEDURE FREQ printed page 1.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.02 seconds
+       user cpu time       0.03 seconds
+       system cpu time     0.00 seconds
+       memory              1391.42k
+       OS Memory           28076.00k
+       Timestamp           12/12/2026 03:56:38 PM
+       Step Count                        444  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     202
+       Page Swaps                        0
+       Voluntary Context Switches        16
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           280
+       
+ 
+ 183        
+ 184        proc contents data=work.demo_listing;
+ 185        run;
+ 
+ NOTE: PROCEDURE CONTENTS used (Total process time):
+       real time           0.04 seconds
+       user cpu time       0.04 seconds
+       system cpu time     0.00 seconds
+       memory              1341.37k
+       OS Memory           28332.00k
+       Timestamp           12/12/2026 03:56:38 PM
+       Step Count                        445  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     126
+       Page Swaps                        0
+       Voluntary Context Switches        3
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           40
+       
+ NOTE: The PROCEDURE CONTENTS printed page 2.
+ 
+ 186        
+ 187        
+ 188        OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 198        
