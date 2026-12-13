@@ -95,6 +95,7 @@ Programmed and mapped the following SDTM domains:
 | VS | Vital Signs | Completed |
 | LB | Laboratory Test Results | Completed |
 | TS | Trial Summary | Completed |
+| DS | Disposition | Completed |
 
 Implemented SDTM variables, controlled terminology, domain structures, and relevant date and study-day derivations.
 
@@ -104,7 +105,7 @@ Implemented SDTM variables, controlled terminology, domain structures, and relev
 |---|---|---|
 | ADSL | Subject-Level Analysis Dataset | Completed |
 | ADAE | Adverse Event Analysis Dataset | Completed |
-| ADVS | Vital Signs Analysis Dataset | In Progress |
+| ADVS | Vital Signs Analysis Dataset | Completed|
 | ADLB | Laboratory Analysis Dataset | Planned |
 
 **Key ADaM programming concepts implemented:**
@@ -122,7 +123,7 @@ Implemented SDTM variables, controlled terminology, domain structures, and relev
 | Table 14.1.1 | Subject Disposition | Completed |
 | Table 14.2.1 | Demographic and Baseline Characteristics | Completed |
 | Demographics Listing | Subject-Level Demographics Listing | Completed |
-| Mean SBP Figure | Mean (SE) Systolic Blood Pressure by Visit and Treatment Group | Completed |
+│ Mean SBP Figure │ Mean (SE) Systolic Blood Pressure by Visit and Treatment Group │ Completed |
 
 Generated clinical outputs using SAS procedures, including PROC REPORT and supporting statistical procedures.
 
@@ -140,6 +141,7 @@ Completed independent QC programming for:
  **ADaM:**
 - **ADSL:** Subject-level analysis dataset validation.
 - **ADAE:** Adverse event analysis dataset validation.
+- **ADVS:** Vital Signs Analysis Dataset validation.
 
 Performed dataset comparisons and checked derivations, variable attributes, observations, and analysis consistency.
 
@@ -149,6 +151,7 @@ Performed dataset comparisons and checked derivations, variable attributes, obse
 - Generated and reviewed validation reports.
 - Evaluated CDISC conformance findings and metadata-related issues.
 - Reviewed dataset structure, variable attributes, and standard compliance.
+
 ---
 
 ## 📈 Project Progress
@@ -159,12 +162,12 @@ Performed dataset comparisons and checked derivations, variable attributes, obse
 | SDTM Programming | Completed |
 | ADaM – ADSL | Completed |
 | ADaM – ADAE | Completed |
-| ADaM – ADVS | In Progress |
+| ADaM – ADVS | Completed |
 | ADaM – ADLB | Planned |
 | Table 14.1.1 | Completed |
 | Table 14.2.1 | Completed |
 | Demographics Listing | Completed |
-| Mean SBP Figure | Completed |
+│ Mean SBP │ Figure │ Complted │ 
 | Independent QC – DM | Completed |
 | Independent QC – AE | Completed |
 | Independent QC – EX | Completed |
@@ -172,6 +175,7 @@ Performed dataset comparisons and checked derivations, variable attributes, obse
 | Independent QC – VS | Completed |
 | Independent QC – ADSL | Completed |
 | Independent QC – ADAE | Completed |
+| Independent QC – ADVS | Completed |
 | Pinnacle 21 SDTM and ADaM Validation | Completed |
 | Define-XML | In Progress |
 
