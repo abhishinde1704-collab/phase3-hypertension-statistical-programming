@@ -1,0 +1,447 @@
+ 
+ 1          OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 68         
+ 69         /*==========================================================
+ 70          Study   : HTN101-301
+ 71          Dataset : ADVS
+ 72          Purpose : Vital Signs Analysis Dataset (ADVS)
+ 73          Input   : SDTM.VS and ADAM.ADSL
+ 74          Output  : ADAM.ADVS
+ 75         ==========================================================*/
+ 76         
+ 77         /*----------------------------------------------------------
+ 78          STEP 1: Prepare subject-level information from ADSL
+ 79         ----------------------------------------------------------*/
+ 80         
+ 81         proc sort data=adam.adsl
+ 82                   out=adsl_advs;
+ 83             by USUBJID;
+ 84         run;
+ 
+ NOTE: There were 100 observations read from the data set ADAM.ADSL.
+ NOTE: The data set WORK.ADSL_ADVS has 100 observations and 33 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1238.31k
+       OS Memory           23724.00k
+       Timestamp           12/13/2026 02:04:30 PM
+       Step Count                        163  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     159
+       Page Swaps                        0
+       Voluntary Context Switches        26
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 85         
+ 86         data adsl_advs;
+ 87             set adsl_advs;
+ 88         
+ 89             keep STUDYID USUBJID TRT01P TRT01A TRTSDT
+ 90                  TRTEDT SAFFL;
+ 91         run;
+ 
+ NOTE: There were 100 observations read from the data set WORK.ADSL_ADVS.
+ NOTE: The data set WORK.ADSL_ADVS has 100 observations and 7 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              991.50k
+       OS Memory           23720.00k
+       Timestamp           12/13/2026 02:04:30 PM
+       Step Count                        164  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     135
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 92         
+ 93         
+ 94         /*----------------------------------------------------------
+ 95          STEP 2: Prepare vital signs records from SDTM.VS
+ 96         ----------------------------------------------------------*/
+ 97         
+ 98         data vs_advs;
+ 99             set sdtm.vs;
+ 100        
+ 101            length PARAMCD $8 PARAM $40 AVALC $40 AVISIT $20 AVISITN $2;
+ 102        
+ 103            /* Convert assessment date */
+ 104            if not missing(VSDTC) then
+ 105                ADT = input(substr(strip(VSDTC),1,10), yymmdd10.);
+ 106            else ADT = .;
+ 107        
+ 108            format ADT date9.;
+ 109        
+ 110            /* Map vital signs parameters */
+ 111            select (upcase(strip(VSTESTCD)));
+ 112        
+ 113                when ('SYSBP') do;
+ 114                    PARAMCD = 'SYSBP';
+ 115                    PARAM = 'Systolic Blood Pressure';
+ 116                end;
+ 117        
+ 118                when ('DIABP') do;
+ 119                    PARAMCD = 'DIABP';
+ 120                    PARAM = 'Diastolic Blood Pressure';
+ 121                end;
+ 122        
+ 123                when ('PULSE') do;
+ 124                    PARAMCD = 'PULSE';
+ 125                    PARAM = 'Pulse Rate';
+ 126                end;
+ 127        
+ 128                when ('WEIGHT') do;
+ 129                    PARAMCD = 'WEIGHT';
+ 130                    PARAM = 'Weight';
+ 131                end;
+ 132        
+ 133                otherwise delete;
+ 134            end;
+ 135        
+ 136            /* Analysis value */
+ 137            AVAL  = VSSTRESN;
+ 138            AVALC = VSSTRESC;
+ 139        
+ 140            /* Carry visit information */
+ 141            AVISIT  = VISIT;
+ 142            AVISITN = VISITNUM;
+ 143        
+ 144            /* Carry source sequence */
+ 145            ASEQ = VSSEQ;
+ 146        
+ 147            keep STUDYID USUBJID VSSEQ ASEQ
+ 148                 VSTESTCD VSTEST VSORRES VSORRESU
+ 149                 VSSTRESC VSSTRESN VSSTRESU
+ 150                 VSDTC ADT AVISIT AVISITN
+ 151                 PARAMCD PARAM AVAL AVALC;
+ 152        run;
+ 
+ NOTE: Numeric values have been converted to character values at the places given by: (Line):(Column).
+       142:15   
+ NOTE: There were 2000 observations read from the data set SDTM.VS.
+ NOTE: The data set WORK.VS_ADVS has 2000 observations and 19 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              2093.87k
+       OS Memory           24104.00k
+       Timestamp           12/13/2026 02:04:30 PM
+       Step Count                        165  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     180
+       Page Swaps                        0
+       Voluntary Context Switches        21
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           1288
+       
+ 
+ 153        
+ 154        
+ 155        /*----------------------------------------------------------
+ 156         STEP 3: Merge with ADSL
+ 157        ----------------------------------------------------------*/
+ 158        
+ 159        proc sort data=vs_advs;
+ 160            by USUBJID;
+ 161        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.VS_ADVS.
+ NOTE: The data set WORK.VS_ADVS has 2000 observations and 19 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              2556.62k
+       OS Memory           25140.00k
+       Timestamp           12/13/2026 02:04:30 PM
+       Step Count                        166  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     320
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           1288
+       
+ 
+ 162        
+ 163        data advs_pre;
+ 164            merge vs_advs(in=a)
+ 165                  adsl_advs(in=b);
+ 166            by USUBJID;
+ 167        
+ 168            if a and b;
+ 169        
+ 170            /* Study day relative to first dose */
+ 171            if not missing(ADT) and not missing(TRTSDT) then do;
+ 172                if ADT >= TRTSDT then ADY = ADT - TRTSDT + 1;
+ 173                else ADY = ADT - TRTSDT;
+ 174            end;
+ 175        
+ 176            /* Safety population analysis flag */
+ 177            if SAFFL = 'Y' and not missing(AVAL) then
+ 178                ANL01FL = 'Y';
+ 179            else ANL01FL = ' ';
+ 180        
+ 181        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.VS_ADVS.
+ NOTE: There were 100 observations read from the data set WORK.ADSL_ADVS.
+ NOTE: The data set WORK.ADVS_PRE has 2000 observations and 26 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              2675.90k
+       OS Memory           24620.00k
+       Timestamp           12/13/2026 02:04:30 PM
+       Step Count                        167  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     267
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      2
+       Block Input Operations            0
+       Block Output Operations           1544
+       
+ 
+ 182        
+ 183        
+ 184        /*----------------------------------------------------------
+ 185         STEP 4: Identify baseline records
+ 186         Baseline = last nonmissing assessment on or before TRTSDT
+ 187        ----------------------------------------------------------*/
+ 188        
+ 189        proc sort data=advs_pre out=baseline_sort;
+ 190            where not missing(AVAL)
+ 191              and not missing(ADT)
+ 192              and not missing(TRTSDT)
+ 193              and ADT <= TRTSDT;
+ 194        
+ 195            by USUBJID PARAMCD descending ADT descending ASEQ;
+ 196        run;
+ 
+ NOTE: There were 1210 observations read from the data set WORK.ADVS_PRE.
+       WHERE (not MISSING(AVAL)) and (not MISSING(ADT)) and (not MISSING(TRTSDT)) and (ADT<=TRTSDT);
+ NOTE: The data set WORK.BASELINE_SORT has 1210 observations and 26 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              2794.28k
+       OS Memory           25784.00k
+       Timestamp           12/13/2026 02:04:30 PM
+       Step Count                        168  Switch Count  5
+       Page Faults                       0
+       Page Reclaims                     344
+       Page Swaps                        0
+       Voluntary Context Switches        21
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           1040
+       
+ 
+ 197        
+ 198        
+ 199        data baseline;
+ 200            set baseline_sort;
+ 201            by USUBJID PARAMCD;
+ 202        
+ 203            if first.PARAMCD;
+ 204        
+ 205            BASE = AVAL;
+ 206            BASEDT = ADT;
+ 207            BASESEQ = ASEQ;
+ 208        
+ 209            keep USUBJID PARAMCD BASE BASEDT BASESEQ;
+ 210        run;
+ 
+ NOTE: There were 1210 observations read from the data set WORK.BASELINE_SORT.
+ NOTE: The data set WORK.BASELINE has 400 observations and 5 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.01 seconds
+       memory              1463.71k
+       OS Memory           24232.00k
+       Timestamp           12/13/2026 02:04:30 PM
+       Step Count                        169  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     171
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 211        
+ 212        
+ 213        /*----------------------------------------------------------
+ 214         STEP 5: Merge baseline values into ADVS
+ 215        ----------------------------------------------------------*/
+ 216        
+ 217        proc sort data=advs_pre;
+ 218            by USUBJID PARAMCD;
+ 219        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.ADVS_PRE.
+ NOTE: The data set WORK.ADVS_PRE has 2000 observations and 26 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              2720.43k
+       OS Memory           25524.00k
+       Timestamp           12/13/2026 02:04:30 PM
+       Step Count                        170  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     384
+       Page Swaps                        0
+       Voluntary Context Switches        15
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           1544
+       
+ 
+ 220        
+ 221        proc sort data=baseline;
+ 222            by USUBJID PARAMCD;
+ 223        run;
+ 
+ NOTE: There were 400 observations read from the data set WORK.BASELINE.
+ NOTE: The data set WORK.BASELINE has 400 observations and 5 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              939.15k
+       OS Memory           23976.00k
+       Timestamp           12/13/2026 02:04:30 PM
+       Step Count                        171  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     108
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 224        
+ 225        
+ 226        data final_advs;
+ 227            merge advs_pre(in=a)
+ 228                  baseline;
+ 229            by USUBJID PARAMCD;
+ 230        
+ 231            if a;
+ 232        
+ 233            /* Baseline record flag */
+ 234            if not missing(BASESEQ) and ASEQ = BASESEQ
+ 235                then ABLFL = 'Y';
+ 236            else ABLFL = ' ';
+ 237        
+ 238            /* Change from baseline */
+ 239            if not missing(AVAL) and not missing(BASE) then do;
+ 240                CHG = AVAL - BASE;
+ 241        
+ 242                if BASE ne 0 then
+ 243                    PCHG = (CHG / BASE) * 100;
+ 244            end;
+ 245        
+ 246        
+ 247        /*----------------------------------------------------------
+ 248         STEP 6: Final Dataset
+ 249        ----------------------------------------------------------*/
+ 
+ NOTE: There were 2000 observations read from the data set WORK.ADVS_PRE.
+ NOTE: There were 400 observations read from the data set WORK.BASELINE.
+ NOTE: The data set WORK.FINAL_ADVS has 2000 observations and 32 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              3005.48k
+       OS Memory           25260.00k
+       Timestamp           12/13/2026 02:04:30 PM
+       Step Count                        172  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     311
+       Page Swaps                        0
+       Voluntary Context Switches        14
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           1808
+       
+ 
+ 250        data Adam.advs (Label="Vital Signs Analysis Dataset");
+ 251        
+ 252        retain STUDYID USUBJID TRT01P TRT01A TRTSDT TRTEDT SAFFL PARAMCD
+ 253               PARAM AVAL AVALC ADT ADY AVISIT AVISITN ASEQ BASE BASEDT
+ 254               BASESEQ ABLFL CHG PCHG ANL01FL;
+ 255        
+ 256        set final_advs;
+ 257        
+ 258        BY USUBJID PARAMCD ADT ASEQ;
+ 259        
+ 260            label
+ 261                PARAMCD = 'Parameter Code'
+ 262                PARAM   = 'Parameter'
+ 263                AVAL    = 'Analysis Value'
+ 264                AVALC   = 'Analysis Value (Character)'
+ 265                ADT     = 'Analysis Date'
+ 266                ADY     = 'Analysis Relative Day'
+ 267                AVISIT  = 'Analysis Visit'
+ 268                AVISITN = 'Analysis Visit Number'
+ 269                ASEQ    = 'Analysis Record Sequence Number'
+ 270                BASE    = 'Baseline Value'
+ 271                BASEDT  = 'Baseline Date'
+ 272                BASESEQ = 'Baseline Source Sequence'
+ 273                ABLFL   = 'Baseline Record Flag'
+ 274                CHG     = 'Change from Baseline'
+ 275                PCHG    = 'Percentage Change from Baseline'
+ 276                ANL01FL = 'Analysis Record Flag 01';
+ 277        
+ 278            format ADT BASEDT date9.;
+ 279        
+ 280            KEEP STUDYID USUBJID TRT01P TRT01A TRTSDT TRTEDT SAFFL PARAMCD
+ 281                 PARAM AVAL AVALC ADT ADY AVISIT AVISITN ASEQ BASE BASEDT
+ 282                 BASESEQ ABLFL CHG PCHG ANL01FL;
+ 283        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.FINAL_ADVS.
+ NOTE: The data set ADAM.ADVS has 2000 observations and 23 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              2450.10k
+       OS Memory           24872.00k
+       Timestamp           12/13/2026 02:04:30 PM
+       Step Count                        173  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     272
+       Page Swaps                        0
+       Voluntary Context Switches        56
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           1288
+       
+ 
+ 284        
+ 285        
+ 286        OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 296        
