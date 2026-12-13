@@ -123,7 +123,7 @@ Implemented SDTM variables, controlled terminology, domain structures, and relev
 | Table 14.1.1 | Subject Disposition | Completed |
 | Table 14.2.1 | Demographic and Baseline Characteristics | Completed |
 | Demographics Listing | Subject-Level Demographics Listing | Completed |
-│ Mean SBP Figure │ Mean (SE) Systolic Blood Pressure by Visit and Treatment Group │ Completed |
+| Mean SBP Figure| Mean (SE) Systolic Blood Pressure by Visit and Treatment Group | Completed |
 
 Generated clinical outputs using SAS procedures, including PROC REPORT and supporting statistical procedures.
 
@@ -167,7 +167,7 @@ Performed dataset comparisons and checked derivations, variable attributes, obse
 | Table 14.1.1 | Completed |
 | Table 14.2.1 | Completed |
 | Demographics Listing | Completed |
-│ Mean SBP │ Figure │ Complted │ 
+| Mean SBP Figure | Completed |
 | Independent QC – DM | Completed |
 | Independent QC – AE | Completed |
 | Independent QC – EX | Completed |
