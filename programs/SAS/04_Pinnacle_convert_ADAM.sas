@@ -21,3 +21,12 @@ data xptADAE.adae;
 run;
 
 libname xptadae clear;
+
+/* Export ADVS */
+libname xptADVS xport "/home/u64305129/Project/HTN101/Pinnacle 21/ADAM/advs.xpt";
+
+data xptADVS.advs;
+    set adam.advs;
+run;
+
+libname xptadvs clear;
