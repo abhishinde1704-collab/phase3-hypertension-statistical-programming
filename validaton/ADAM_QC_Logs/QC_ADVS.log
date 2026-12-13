@@ -1,0 +1,909 @@
+ 
+ 1          OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 68         
+ 69         
+ 70         /*==========================================================
+ 71          Program : qc_advs.sas
+ 72          Study   : HTN101-301
+ 73          Purpose : Independent QC for ADVS
+ 74          Source  : SDTM.VS and ADAM.ADSL
+ 75          Output  : WORK.QC_ADVS
+ 76         ==========================================================*/
+ 77         
+ 78         
+ 79         /*----------------------------------------------------------
+ 80          STEP 1: Check source datasets
+ 81         ----------------------------------------------------------*/
+ 82         
+ 83         proc contents data=sdtm.vs varnum;
+ 84         run;
+ 
+ NOTE: PROCEDURE CONTENTS used (Total process time):
+       real time           0.04 seconds
+       user cpu time       0.04 seconds
+       system cpu time     0.00 seconds
+       memory              2319.50k
+       OS Memory           24104.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        131  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     327
+       Page Swaps                        0
+       Voluntary Context Switches        11
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           32
+       
+ 
+ 85         
+ 86         proc contents data=adam.adsl varnum;
+ 87         run;
+ 
+ NOTE: PROCEDURE CONTENTS used (Total process time):
+       real time           0.05 seconds
+       user cpu time       0.05 seconds
+       system cpu time     0.01 seconds
+       memory              1039.32k
+       OS Memory           23976.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        132  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     113
+       Page Swaps                        0
+       Voluntary Context Switches        10
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           24
+       
+ 
+ 88         
+ 89         proc contents data=adam.advs varnum;
+ 90         run;
+ 
+ NOTE: PROCEDURE CONTENTS used (Total process time):
+       real time           0.04 seconds
+       user cpu time       0.04 seconds
+       system cpu time     0.00 seconds
+       memory              1502.26k
+       OS Memory           24360.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        133  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     196
+       Page Swaps                        0
+       Voluntary Context Switches        9
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           24
+       
+ 
+ 91         
+ 92         
+ 93         /*----------------------------------------------------------
+ 94          STEP 2: Prepare independent VS source
+ 95         ----------------------------------------------------------*/
+ 96         
+ 97         data qc_vs;
+ 98             set sdtm.vs;
+ 99         
+ 100            length PARAMCD $8 PARAM $40 AVALC $40;
+ 101        
+ 102            /* Analysis date */
+ 103            if not missing(VSDTC) then
+ 104                ADT = input(substr(strip(VSDTC),1,10), yymmdd10.);
+ 105            else ADT = .;
+ 106        
+ 107            format ADT date9.;
+ 108        
+ 109            /* Parameter mapping */
+ 110            select (upcase(strip(VSTESTCD)));
+ 111        
+ 112                when ('SYSBP') do;
+ 113                    PARAMCD = 'SYSBP';
+ 114                    PARAM = 'Systolic Blood Pressure';
+ 115                end;
+ 116        
+ 117                when ('DIABP') do;
+ 118                    PARAMCD = 'DIABP';
+ 119                    PARAM = 'Diastolic Blood Pressure';
+ 120                end;
+ 121        
+ 122                when ('PULSE') do;
+ 123                    PARAMCD = 'PULSE';
+ 124                    PARAM = 'Pulse Rate';
+ 125                end;
+ 126        
+ 127                when ('WEIGHT') do;
+ 128                    PARAMCD = 'WEIGHT';
+ 129                    PARAM = 'Weight';
+ 130                end;
+ 131        
+ 132                otherwise delete;
+ 133            end;
+ 134        
+ 135            AVAL = VSSTRESN;
+ 136            AVALC = VSSTRESC;
+ 137        
+ 138            AVISIT = VISIT;
+ 139            AVISITN = VISITNUM;
+ 140        
+ 141            ASEQ = VSSEQ;
+ 142        
+ 143            keep STUDYID USUBJID VSSEQ ASEQ
+ 144                 PARAMCD PARAM AVAL AVALC
+ 145                 ADT AVISIT AVISITN;
+ 146        run;
+ 
+ NOTE: There were 2000 observations read from the data set SDTM.VS.
+ NOTE: The data set WORK.QC_VS has 2000 observations and 11 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1792.48k
+       OS Memory           24360.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        134  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     208
+       Page Swaps                        0
+       Voluntary Context Switches        20
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           776
+       
+ 
+ 147        
+ 148        
+ 149        /*----------------------------------------------------------
+ 150         STEP 3: Merge subject-level information
+ 151        ----------------------------------------------------------*/
+ 152        
+ 153        proc sort data=qc_vs;
+ 154            by USUBJID;
+ 155        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.QC_VS.
+ NOTE: The data set WORK.QC_VS has 2000 observations and 11 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              2323.98k
+       OS Memory           25140.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        135  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     198
+       Page Swaps                        0
+       Voluntary Context Switches        15
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           776
+       
+ 
+ 156        
+ 157        proc sort data=adam.adsl
+ 158                  out=qc_adsl;
+ 159            by USUBJID;
+ 160        run;
+ 
+ NOTE: There were 100 observations read from the data set ADAM.ADSL.
+ NOTE: The data set WORK.QC_ADSL has 100 observations and 33 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1241.79k
+       OS Memory           24236.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        136  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     151
+       Page Swaps                        0
+       Voluntary Context Switches        23
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           280
+       
+ 
+ 161        
+ 162        data qc_pre;
+ 163            merge qc_vs(in=a)
+ 164                  qc_adsl(in=b
+ 165                      keep=USUBJID TRT01P TRT01A TRTSDT
+ 166                           TRTEDT SAFFL);
+ 167        
+ 168            by USUBJID;
+ 169        
+ 170            if a and b;
+ 171        
+ 172            /* Study day */
+ 173            if not missing(ADT) and not missing(TRTSDT) then do;
+ 174                if ADT >= TRTSDT then ADY = ADT - TRTSDT + 1;
+ 175                else ADY = ADT - TRTSDT;
+ 176            end;
+ 177        
+ 178            /* Analysis flag */
+ 179            if SAFFL = 'Y' and not missing(AVAL) then
+ 180                ANL01FL = 'Y';
+ 181            else ANL01FL = ' ';
+ 182        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.QC_VS.
+ NOTE: There were 100 observations read from the data set WORK.QC_ADSL.
+ NOTE: The data set WORK.QC_PRE has 2000 observations and 18 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              2094.17k
+       OS Memory           24364.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        137  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     158
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           1032
+       
+ 
+ 183        
+ 184        
+ 185        /*----------------------------------------------------------
+ 186         STEP 4: Independently derive baseline
+ 187        ----------------------------------------------------------*/
+ 188        
+ 189        proc sort data=qc_pre out=qc_baseline_sort;
+ 190            where not missing(AVAL)
+ 191              and not missing(ADT)
+ 192              and not missing(TRTSDT)
+ 193              and ADT <= TRTSDT;
+ 194        
+ 195            by USUBJID PARAMCD descending ADT descending ASEQ;
+ 196        run;
+ 
+ NOTE: There were 1210 observations read from the data set WORK.QC_PRE.
+       WHERE (not MISSING(AVAL)) and (not MISSING(ADT)) and (not MISSING(TRTSDT)) and (ADT<=TRTSDT);
+ NOTE: The data set WORK.QC_BASELINE_SORT has 1210 observations and 18 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.01 seconds
+       memory              2051.81k
+       OS Memory           25012.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        138  Switch Count  13
+       Page Faults                       0
+       Page Reclaims                     243
+       Page Swaps                        0
+       Voluntary Context Switches        47
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           784
+       
+ 
+ 197        
+ 198        data qc_baseline;
+ 199            set qc_baseline_sort;
+ 200            by USUBJID PARAMCD;
+ 201        
+ 202            if first.PARAMCD;
+ 203        
+ 204            BASE = AVAL;
+ 205            BASEDT = ADT;
+ 206            BASESEQ = ASEQ;
+ 207        
+ 208            keep USUBJID PARAMCD BASE BASEDT BASESEQ;
+ 209        run;
+ 
+ NOTE: There were 1210 observations read from the data set WORK.QC_BASELINE_SORT.
+ NOTE: The data set WORK.QC_BASELINE has 400 observations and 5 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              1315.31k
+       OS Memory           24104.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        139  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     143
+       Page Swaps                        0
+       Voluntary Context Switches        14
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           272
+       
+ 
+ 210        
+ 211        
+ 212        /*----------------------------------------------------------
+ 213         STEP 5: Derive QC ADVS
+ 214        ----------------------------------------------------------*/
+ 215        
+ 216        proc sort data=qc_pre;
+ 217            by USUBJID PARAMCD;
+ 218        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.QC_PRE.
+ NOTE: The data set WORK.QC_PRE has 2000 observations and 18 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              2440.28k
+       OS Memory           25268.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        140  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     260
+       Page Swaps                        0
+       Voluntary Context Switches        15
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           1032
+       
+ 
+ 219        
+ 220        proc sort data=qc_baseline;
+ 221            by USUBJID PARAMCD;
+ 222        run;
+ 
+ NOTE: There were 400 observations read from the data set WORK.QC_BASELINE.
+ NOTE: The data set WORK.QC_BASELINE has 400 observations and 5 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              923.71k
+       OS Memory           23976.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        141  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     108
+       Page Swaps                        0
+       Voluntary Context Switches        12
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 223        
+ 224        data work.qc_advs;
+ 225            merge qc_pre(in=a)
+ 226                  qc_baseline;
+ 227        
+ 228            by USUBJID PARAMCD;
+ 229        
+ 230            if a;
+ 231        
+ 232            /* Baseline flag */
+ 233            if not missing(BASESEQ) and ASEQ = BASESEQ then
+ 234                ABLFL = 'Y';
+ 235            else ABLFL = ' ';
+ 236        
+ 237            /* Change from baseline */
+ 238            if not missing(AVAL) and not missing(BASE) then do;
+ 239        
+ 240                CHG = AVAL - BASE;
+ 241        
+ 242                if BASE ne 0 then
+ 243                    PCHG = (CHG / BASE) * 100;
+ 244        
+ 245            end;
+ 246        
+ 247            format ADT BASEDT date9.;
+ 248        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.QC_PRE.
+ NOTE: There were 400 observations read from the data set WORK.QC_BASELINE.
+ NOTE: The data set WORK.QC_ADVS has 2000 observations and 24 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              2421.71k
+       OS Memory           24748.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        142  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     192
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           1288
+       
+ 
+ 249        
+ 250        
+ 251        /*----------------------------------------------------------
+ 252         STEP 6: Compare record counts
+ 253        ----------------------------------------------------------*/
+ 254        
+ 255        proc sql;
+ 256            title "QC: Record Count Comparison";
+ 257        
+ 258            select 'Production ADVS' as Dataset,
+ 259                   count(*) as Records
+ 260            from adam.advs
+ 261        
+ 262            union all
+ 263        
+ 264            select 'Independent QC ADVS',
+ 265                   count(*)
+ 266            from work.qc_advs;
+ 267        quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              6984.75k
+       OS Memory           30124.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        143  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     325
+       Page Swaps                        0
+       Voluntary Context Switches        15
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           16
+       
+ 
+ 268        
+ 269        
+ 270        /*----------------------------------------------------------
+ 271         STEP 7: Compare subject counts
+ 272        ----------------------------------------------------------*/
+ 273        
+ 274        proc sql;
+ 275            title "QC: Unique Subject Count";
+ 276        
+ 277            select 'Production ADVS' as Dataset,
+ 278                   count(distinct USUBJID) as Subjects
+ 279            from adam.advs
+ 280        
+ 281            union all
+ 282        
+ 283            select 'Independent QC ADVS',
+ 284                   count(distinct USUBJID)
+ 285            from work.qc_advs;
+ 286        quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.01 seconds
+       memory              6967.54k
+       OS Memory           30124.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        144  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     334
+       Page Swaps                        0
+       Voluntary Context Switches        20
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           16
+       
+ 
+ 287        
+ 288        
+ 289        /*----------------------------------------------------------
+ 290         STEP 8: Check parameter distribution
+ 291        ----------------------------------------------------------*/
+ 292        
+ 293        proc freq data=adam.advs;
+ 294            title "Production ADVS: Parameter Distribution";
+ 295            tables PARAMCD / missing;
+ 296        run;
+ 
+ NOTE: There were 2000 observations read from the data set ADAM.ADVS.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.02 seconds
+       system cpu time     0.00 seconds
+       memory              1356.31k
+       OS Memory           24616.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        145  Switch Count  3
+       Page Faults                       0
+       Page Reclaims                     228
+       Page Swaps                        0
+       Voluntary Context Switches        35
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 297        
+ 298        proc freq data=work.qc_advs;
+ 299            title "QC ADVS: Parameter Distribution";
+ 300            tables PARAMCD / missing;
+ 301        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.QC_ADVS.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              1352.59k
+       OS Memory           24616.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        146  Switch Count  3
+       Page Faults                       0
+       Page Reclaims                     235
+       Page Swaps                        0
+       Voluntary Context Switches        29
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 302        
+ 303        
+ 304        /*----------------------------------------------------------
+ 305         STEP 9: Check baseline records
+ 306        ----------------------------------------------------------*/
+ 307        
+ 308        proc sql;
+ 309            title "QC: Baseline Flag Counts";
+ 310        
+ 311            select PARAMCD,
+ 312                   count(*) as Baseline_Count
+ 313            from adam.advs
+ 314            where ABLFL = 'Y'
+ 315            group by PARAMCD;
+ 316        
+ 317            select PARAMCD,
+ 318                   count(*) as Baseline_Count
+ 319            from work.qc_advs
+ 320            where ABLFL = 'Y'
+ 321            group by PARAMCD;
+ 322        quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.02 seconds
+       user cpu time       0.02 seconds
+       system cpu time     0.00 seconds
+       memory              6280.57k
+       OS Memory           29480.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        147  Switch Count  8
+       Page Faults                       0
+       Page Reclaims                     355
+       Page Swaps                        0
+       Voluntary Context Switches        44
+       Involuntary Context Switches      2
+       Block Input Operations            0
+       Block Output Operations           16
+       
+ 
+ 323        
+ 324        
+ 325        /* Check multiple baseline records per subject and parameter */
+ 326        
+ 327        proc sql;
+ 328            title "QC: Multiple Baseline Records";
+ 329        
+ 330            select USUBJID, PARAMCD, count(*) as Baseline_Count
+ 331            from adam.advs
+ 332            where ABLFL = 'Y'
+ 333            group by USUBJID, PARAMCD
+ 334            having calculated Baseline_Count > 1;
+ NOTE: No rows were selected.
+ 335        quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              6149.98k
+       OS Memory           29480.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        148  Switch Count  4
+       Page Faults                       0
+       Page Reclaims                     186
+       Page Swaps                        0
+       Voluntary Context Switches        30
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           8
+       
+ 
+ 336        
+ 337        
+ 338        /*----------------------------------------------------------
+ 339         STEP 10: Check change from baseline
+ 340        ----------------------------------------------------------*/
+ 341        
+ 342        data qc_chg_check;
+ 343            set adam.advs;
+ 344        
+ 345            if not missing(AVAL) and not missing(BASE) then do;
+ 346        
+ 347                EXPECTED_CHG = AVAL - BASE;
+ 348        
+ 349                if abs(CHG - EXPECTED_CHG) > 0.000001
+ 350                   or missing(CHG) then
+ 351                    CHG_ERROR = 'Y';
+ 352            end;
+ 353        
+ 354            if not missing(BASE) and BASE ne 0
+ 355               and not missing(CHG) then do;
+ 356        
+ 357                EXPECTED_PCHG = (CHG / BASE) * 100;
+ 358        
+ 359                if abs(PCHG - EXPECTED_PCHG) > 0.000001
+ 360                   or missing(PCHG) then
+ 361                    PCHG_ERROR = 'Y';
+ 362            end;
+ 363        run;
+ 
+ NOTE: There were 2000 observations read from the data set ADAM.ADVS.
+ NOTE: The data set WORK.QC_CHG_CHECK has 2000 observations and 27 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              2083.95k
+       OS Memory           24616.00k
+       Timestamp           12/13/2026 02:03:05 PM
+       Step Count                        149  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     178
+       Page Swaps                        0
+       Voluntary Context Switches        24
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           1296
+       
+ 
+ 364        
+ 365        proc freq data=qc_chg_check;
+ 366            title "QC: Change Calculation Errors";
+ 367            tables CHG_ERROR PCHG_ERROR / missing;
+ 368        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.QC_CHG_CHECK.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              1424.79k
+       OS Memory           24616.00k
+       Timestamp           12/13/2026 02:03:06 PM
+       Step Count                        150  Switch Count  3
+       Page Faults                       0
+       Page Reclaims                     215
+       Page Swaps                        0
+       Voluntary Context Switches        29
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           280
+       
+ 
+ 369        
+ 370        
+ 371        /*----------------------------------------------------------
+ 372         STEP 11: Check study day
+ 373        ----------------------------------------------------------*/
+ 374        
+ 375        data qc_day_check;
+ 376            set adam.advs;
+ 377        
+ 378            if not missing(ADT) and not missing(TRTSDT) then do;
+ 379        
+ 380                if ADT >= TRTSDT then
+ 381                    EXPECTED_ADY = ADT - TRTSDT + 1;
+ 382                else
+ 383                    EXPECTED_ADY = ADT - TRTSDT;
+ 384        
+ 385                if ADY ne EXPECTED_ADY then ADY_ERROR = 'Y';
+ 386            end;
+ 387        run;
+ 
+ NOTE: There were 2000 observations read from the data set ADAM.ADVS.
+ NOTE: The data set WORK.QC_DAY_CHECK has 2000 observations and 25 variables.
+ NOTE: DATA statement used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              2046.60k
+       OS Memory           24616.00k
+       Timestamp           12/13/2026 02:03:06 PM
+       Step Count                        151  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     178
+       Page Swaps                        0
+       Voluntary Context Switches        22
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           1288
+       
+ 
+ 388        
+ 389        proc freq data=qc_day_check;
+ 390            title "QC: Study Day Errors";
+ 391            tables ADY_ERROR / missing;
+ 392        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.QC_DAY_CHECK.
+ NOTE: PROCEDURE FREQ used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.01 seconds
+       system cpu time     0.00 seconds
+       memory              1362.78k
+       OS Memory           24616.00k
+       Timestamp           12/13/2026 02:03:06 PM
+       Step Count                        152  Switch Count  3
+       Page Faults                       0
+       Page Reclaims                     215
+       Page Swaps                        0
+       Voluntary Context Switches        28
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           264
+       
+ 
+ 393        
+ 394        
+ 395        /*----------------------------------------------------------
+ 396         STEP 12: Check duplicate source records
+ 397        ----------------------------------------------------------*/
+ 398        
+ 399        proc sort data=adam.advs
+ 400                  out=qc_dup_check
+ 401                  dupout=qc_duplicates
+ 402                  nodupkey;
+ 403        
+ 404            by USUBJID ASEQ;
+ 405        run;
+ 
+ NOTE: There were 2000 observations read from the data set ADAM.ADVS.
+ NOTE: 0 observations with duplicate key values were deleted.
+ NOTE: The data set WORK.QC_DUP_CHECK has 2000 observations and 23 variables.
+ NOTE: The data set WORK.QC_DUPLICATES has 0 observations and 23 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              3187.20k
+       OS Memory           26172.00k
+       Timestamp           12/13/2026 02:03:06 PM
+       Step Count                        153  Switch Count  4
+       Page Faults                       0
+       Page Reclaims                     397
+       Page Swaps                        0
+       Voluntary Context Switches        46
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           1568
+       
+ 
+ 406        
+ 407        proc sql;
+ 408            title "QC: Duplicate Record Count";
+ 409        
+ 410            select count(*) as Duplicate_Records
+ 411            from qc_duplicates;
+ 412        quit;
+ NOTE: PROCEDURE SQL used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              5609.95k
+       OS Memory           29096.00k
+       Timestamp           12/13/2026 02:03:06 PM
+       Step Count                        154  Switch Count  1
+       Page Faults                       0
+       Page Reclaims                     57
+       Page Swaps                        0
+       Voluntary Context Switches        13
+       Involuntary Context Switches      0
+       Block Input Operations            0
+       Block Output Operations           0
+       
+ 
+ 413        
+ 414        
+ 415        /*----------------------------------------------------------
+ 416         STEP 13: Compare production and QC ADVS
+ 417        ----------------------------------------------------------*/
+ 418        
+ 419        proc sort data=adam.advs out=prod_sorted;
+ 420            by USUBJID PARAMCD ASEQ;
+ 421        run;
+ 
+ NOTE: There were 2000 observations read from the data set ADAM.ADVS.
+ NOTE: The data set WORK.PROD_SORTED has 2000 observations and 23 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.01 seconds
+       memory              2832.29k
+       OS Memory           25912.00k
+       Timestamp           12/13/2026 02:03:06 PM
+       Step Count                        155  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     338
+       Page Swaps                        0
+       Voluntary Context Switches        22
+       Involuntary Context Switches      2
+       Block Input Operations            0
+       Block Output Operations           1296
+       
+ 
+ 422        
+ 423        proc sort data=work.qc_advs out=qc_sorted;
+ 424            by USUBJID PARAMCD ASEQ;
+ 425        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.QC_ADVS.
+ NOTE: The data set WORK.QC_SORTED has 2000 observations and 24 variables.
+ NOTE: PROCEDURE SORT used (Total process time):
+       real time           0.00 seconds
+       user cpu time       0.00 seconds
+       system cpu time     0.00 seconds
+       memory              2828.46k
+       OS Memory           25912.00k
+       Timestamp           12/13/2026 02:03:06 PM
+       Step Count                        156  Switch Count  2
+       Page Faults                       0
+       Page Reclaims                     350
+       Page Swaps                        0
+       Voluntary Context Switches        14
+       Involuntary Context Switches      1
+       Block Input Operations            0
+       Block Output Operations           1296
+       
+ 
+ 426        
+ 427        proc compare base=prod_sorted
+ 428                     compare=qc_sorted
+ 429                     criterion=0.000001
+ 430                     method=absolute
+ 431                     listall;
+ 432        
+ 433            id USUBJID PARAMCD ASEQ;
+ 434        
+ 435            var ADT ADY AVAL AVALC BASE BASEDT
+ 436                CHG PCHG ABLFL ANL01FL;
+ 437        
+ 438        run;
+ 
+ NOTE: There were 2000 observations read from the data set WORK.PROD_SORTED.
+ NOTE: There were 2000 observations read from the data set WORK.QC_SORTED.
+ NOTE: PROCEDURE COMPARE used (Total process time):
+       real time           0.01 seconds
+       user cpu time       0.02 seconds
+       system cpu time     0.00 seconds
+       memory              2279.46k
+       OS Memory           25516.00k
+       Timestamp           12/13/2026 02:03:06 PM
+       Step Count                        157  Switch Count  0
+       Page Faults                       0
+       Page Reclaims                     315
+       Page Swaps                        0
+       Voluntary Context Switches        0
+       Involuntary Context Switches      2
+       Block Input Operations            0
+       Block Output Operations           40
+       
+ 
+ 439        
+ 440        
+ 441        /*----------------------------------------------------------
+ 442         STEP 14: End QC
+ 443        ----------------------------------------------------------*/
+ 444        
+ 445        title;
+ 446        footnote;
+ 447        
+ 448        %put NOTE: Independent ADVS QC program completed.;
+ NOTE: Independent ADVS QC program completed.
+ 449        
+ 450        
+ 451        OPTIONS NONOTES NOSTIMER NOSOURCE NOSYNTAXCHECK;
+ 461        
